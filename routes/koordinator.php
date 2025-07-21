@@ -57,8 +57,8 @@ Route::middleware([KoordinatorMiddleware::class])->prefix('koordinator')->group(
 
     //Data User
     Route::get('/data-user', [DataUserController::class, 'getDataUser'])->name('koordinator.dataUser');
-    Route::put('/koordinator/user/{id}/update-status', [DataUserController::class, 'updateStatusUser'])->name('koordinator.updateStatusUser');
-    Route::delete('/koordinator/user/{id}', [DataUserController::class, 'deleteDataUser'])->name('koordinator.deleteUser');
+    Route::get('/data-anggota-aktif-proyek', [DataUserController::class, 'getDataAnggotaAktifProyek'])->name('koordinator.dataAnggotaAktifProyek');
+
 
     // Display professionals
     Route::get('/data-profesional', [DataProfesionalController::class, 'getDataProfesional'])->name('koordinator.dataProfesional');
@@ -119,9 +119,10 @@ Route::middleware([KoordinatorMiddleware::class])->prefix('koordinator')->group(
     Route::get('/proyek/{id}/team-members', [DataProgresProyekController::class, 'getTeamMembers'])->name('getTeamMembers');
     Route::get('/proyek/progres-proyek/{id}', [DataProgresProyekController::class, 'getProgresDetail'])->name('getProgresDetail');
     Route::post('/proyek/progres-proyek', [DataProgresProyekController::class, 'store'])->name('addProgres');
-    Route::get('/proyek/progres-proyek/{id}', [DataProgresProyekController::class, 'getProgresDetail'])->name('getProgresDetail');
     Route::put('/proyek/progres-proyek/{id}', [DataProgresProyekController::class, 'update'])->name('updateProgres');
     Route::delete('/proyek/progres-proyek/{id}', [DataProgresProyekController::class, 'deleteDataProgresProyek'])->name('koordinator.deleteDataProgres');
+    Route::get('/proyek/progres-proyek/{id}/sub-progres', [DataProgresProyekController::class, 'getSubProgres']);
+    Route::put('/proyek/progres-proyek/{id}/with-sub-progres', [DataProgresProyekController::class, 'updateWithSubProgres']);
 
     //Data Keuangan TEFA 
     Route::get('/data-keuangan-tefa', [DataKeuanganTefaController::class, 'getDataKeuanganTefa'])->name('koordinator.dataKeuanganTefa');

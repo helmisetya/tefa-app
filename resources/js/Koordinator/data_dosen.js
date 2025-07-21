@@ -47,9 +47,9 @@ function isValidEmail(email) {
     return emailRegex.test(email);
 }
 
-// Validate NIDN format (10 digits)
+// Validate NIDN format (18 digits)
 function isValidNidn(nidn) {
-    return /^\d{10}$/.test(nidn);
+    return /^\d{10,18}$/.test(nidn);
 }
 
 // Check if email exists in database
@@ -160,21 +160,35 @@ function validateNidnFormat(nidnInput) {
         return false;
     }
     
-    // Validasi NIDN harus berupa angka dan tepat 10 digit
-    if (!/^\d{10}$/.test(nidnValue)) {
+    // PERBAIKAN: Validasi NIDN harus berupa angka dengan minimal 10 dan maksimal 18 digit
+    if (!/^\d{10,18}$/.test(nidnValue)) {
         nidnInput.classList.add('is-invalid');
         const errorElement = nidnInput.nextElementSibling;
+        
+        // Tentukan pesan error yang lebih spesifik
+        let errorMessage = '';
+        if (!/^\d+$/.test(nidnValue)) {
+            errorMessage = 'NIDN/NIP harus berupa angka saja';
+        } else if (nidnValue.length < 10) {
+            errorMessage = `NIDN/NIP minimal 10 digit (saat ini ${nidnValue.length} digit)`;
+        } else if (nidnValue.length > 18) {
+            errorMessage = `NIDN/NIP maksimal 18 digit (saat ini ${nidnValue.length} digit)`;
+        } else {
+            errorMessage = 'NIDN/NIP harus berupa angka dengan minimal 10 dan maksimal 18 digit';
+        }
+        
         if (errorElement && errorElement.classList.contains('invalid-feedback')) {
-            errorElement.textContent = 'NIDN harus berupa angka dan tepat 10 digit';
+            errorElement.textContent = errorMessage;
         } else {
             const errorDiv = document.createElement('div');
             errorDiv.classList.add('invalid-feedback');
-            errorDiv.textContent = 'NIDN harus berupa angka dan tepat 10 digit';
+            errorDiv.textContent = errorMessage;
             nidnInput.parentNode.appendChild(errorDiv);
         }
         return false;
     }
     
+    // Validasi berhasil
     nidnInput.classList.remove('is-invalid');
     const errorElement = nidnInput.nextElementSibling;
     if (errorElement && errorElement.classList.contains('invalid-feedback')) {
@@ -689,7 +703,7 @@ function tambahDosen() {
             // Validate NIDN format
             if (!isValidNidn(nidnValue)) {
                 nidnDosen.classList.add('is-invalid');
-                if (nidnError) nidnError.textContent = "NIDN harus berupa angka dan tepat 10 digit";
+                if (nidnError) nidnError.textContent = "NIDN harus berupa angka dan tepat 18 digit";
                 isValid = false;
             } else {
                 // Check for duplicates in the list

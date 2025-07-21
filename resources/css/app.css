@@ -920,6 +920,13 @@ select,
     background-color: #f8f9fc;
 }
 
+input[readonly] {
+    background-color: #e9ecef !important;
+    cursor: not-allowed !important;
+    opacity: 0.8 !important;
+    color: black !important;
+}
+
 .dropdown-item-bidang.disabled
 .dropdown-item-bahasa.disabled
 .dropdown-tools.disabled {
@@ -1774,3 +1781,4 @@ select,
 .carousel:hover {
     animation-play-state: paused;
 }
+

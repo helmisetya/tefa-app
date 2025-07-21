@@ -17,7 +17,6 @@
                     <div class="row mb-4">
                         <div class="col-12 d-flex justify-content-end">
                             <button type="submit" class="btn btn-add">
-                                <i class="bi bi-check-circle me-1"></i>
                                 Simpan Perubahan
                             </button>
                         </div>
@@ -131,7 +130,6 @@
                             <div class="col-md-4">
                                 <label for="password_dosen" class="form-label">
                                     Password 
-                                    <small class="text-muted">(kosongkan jika tidak ingin mengubah)</small>
                                 </label>
                                 <div class="input-group">
                                     <input type="password" 
@@ -143,7 +141,7 @@
                                 <div class="invalid-feedback" id="password_dosen_error">
                                     @error('password_dosen'){{ $message }}@enderror
                                 </div>
-                                <small class="text-muted">Jika kosong, password akan menggunakan NIM</small>
+                                <small class="text-muted">Jika kosong, password akan menggunakan NIDN</small>
                             </div>
                             <div class="col mb-4">
                                 <label for="telepon_dosen" class="form-label">Telepon</label>

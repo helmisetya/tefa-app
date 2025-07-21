@@ -385,12 +385,20 @@
                 var dosenId = select.val();
                 
                 if (!dosenId) {
-                    alert('Silakan pilih dosen terlebih dahulu!');
+                    swal.fire({
+                        icon: 'warning',
+                        title: 'Pilih Dosen',
+                        text: 'Silakan pilih dosen terlebih dahulu!'
+                    });
                     return;
                 }
                 
                 if (isDosenSelected(dosenId)) {
-                    alert('Dosen ini sudah ditambahkan ke daftar!');
+                    swal.fire({
+                        icon: 'warning',
+                        title: 'Dosen Sudah Ditambahkan',
+                        text: 'Dosen ini sudah ditambahkan ke daftar!'
+                    });
                     return;
                 }
                 
@@ -419,7 +427,11 @@
             $('#formAddDosen').on('submit', function(e) {
                 if (selectedDosen.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu dosen!');
+                    swal.fire({
+                        icon: 'warning',
+                        title: 'Pilih Dosen',
+                        text: 'Silakan pilih minimal satu dosen!'
+                    });
                     return false;
                 }
             });
@@ -526,7 +538,11 @@
             $('#formAddMahasiswa').on('submit', function(e) {
                 if (selectedMahasiswa.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu mahasiswa!');
+                    swal.fire({
+                        icon: 'warning',
+                        title: 'Pilih Mahasiswa',
+                        text: 'Silakan pilih minimal satu mahasiswa!'
+                    });
                     return false;
                 }
             });
@@ -633,7 +649,11 @@
             $('#formAddProfesional').on('submit', function(e) {
                 if (selectedProfesional.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu profesional!');
+                    swal.fire({
+                        icon: 'warning',
+                        title: 'Pilih Profesional',
+                        text: 'Silakan pilih minimal satu profesional!'
+                    });
                     return false;
                 }
             });

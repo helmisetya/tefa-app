@@ -14,7 +14,6 @@
                     <ol class="breadcrumb mb-0">
                         <li class="breadcrumb-item">
                             <a href="{{ route('koordinator.dataProyek') }}" class="breadcrumb-item active" aria-current="page">
-                                <i class="fas fa-project-diagram me-1"></i>
                                 Data Proyek
                             </a>
                         </li>
@@ -263,10 +262,87 @@
                         </div>
                     </div>
 
-                    <!-- Baris 6: Deskripsi -->
+                    <!-- Baris 6: Honorarium Section with Percentage Display -->
+                    <div class="mb-3">
+                        <h6 class="mb-3">Honorarium Tim</h6>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="honorarium_dosen" class="form-label label-form">Honorarium Dosen</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control form-selection currency-format" id="honorarium_dosen" name="honorarium_dosen" placeholder="0">
+                                </div>
+                                <div class="percentage-display text-success" id="dosen_percentage">0% dari total dana</div>
+                                <!-- <div class="percentage-bar">
+                                    <div class="percentage-fill" id="dosen_bar" style="width: 0%"></div>
+                                </div> -->
+                            </div>
+                            
+                            <div class="col-md-4 mb-3">
+                                <label for="honorarium_profesional" class="form-label label-form">Honorarium Profesional</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control form-selection currency-format" id="honorarium_profesional" name="honorarium_profesional" placeholder="0">
+                                </div>
+                                <div class="percentage-display text-success" id="profesional_percentage">0% dari total dana</div>
+                                <!-- <div class="percentage-bar">
+                                    <div class="percentage-fill" id="profesional_bar" style="width: 0%"></div>
+                                </div> -->
+                            </div>
+                            
+                            <div class="col-md-4 mb-3">
+                                <label for="honorarium_mahasiswa" class="form-label label-form">Honorarium Mahasiswa</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="text" class="form-control form-selection currency-format" id="honorarium_mahasiswa" name="honorarium_mahasiswa" placeholder="0">
+                                </div>
+                                <div class="percentage-display text-success" id="mahasiswa_percentage">0% dari total dana</div>
+                                <!-- <div class="percentage-bar">
+                                    <div class="percentage-fill" id="mahasiswa_bar" style="width: 0%"></div>
+                                </div> -->
+                            </div>
+                        </div>
+                        
+                        <!-- Summary Card -->
+                        <!-- <div class="summary-card" id="summary_card" style="display: none;">
+                            <h6 class="mb-3"><i class="fas fa-chart-pie me-2"></i>Ringkasan Distribusi Dana</h6>
+                            <div class="summary-item">
+                                <span>Total Dana Pendanaan:</span>
+                                <span id="total_dana_display">Rp 0</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Total Honorarium:</span>
+                                <span id="total_honorarium_display">Rp 0</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Sisa Dana:</span>
+                                <span id="sisa_dana_display">Rp 0</span>
+                            </div>
+                            <div class="summary-item">
+                                <span>Persentase Terpakai:</span>
+                                <span id="total_percentage_display">0%</span>
+                            </div>
+                        </div> -->
+                    </div>
+
+                    <!-- Baris 7: Link GitHub -->
+                    <div class="mb-3">
+                        <label for="link_github" class="form-label label-form">Repo Sistem</label>
+                        <input type="url" class="form-control form-selection" id="link_github" name="link_github">
+                        <small class="text-muted" style="font-size:12px;">Link repository untuk aplikasi yang dikembangkan. Bisa link repository pada Github</small>
+                    </div>
+
+                    <!-- Baris 8: Link Google Drive -->
+                    <div class="mb-3">
+                        <label for="link_drive" class="form-label label-form">Repo Dokumen</label>
+                        <input type="url" class="form-control form-selection" id="link_drive" name="link_drive">
+                        <small class="text-muted" style="font-size:12px;">Link repository untuk dokumen proyek. Bisa link share folder pada Google Drive</small>
+                    </div>
+
+                    <!-- Baris 9: Deskripsi -->
                     <div class="mb-3">
                         <label for="deskripsi_proyek" class="form-label label-form">Deskripsi</label>
-                        <textarea class="form-control form-selection" id="deskripsi_proyek" name="deskripsi_proyek" rows="3" placeholder="Tuliskan deskripsi proyek..."></textarea>
+                        <textarea class="form-control form-selection" id="deskripsi_proyek" name="deskripsi_proyek" rows="3"></textarea>
                     </div>
                 </div>
 

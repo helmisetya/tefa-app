@@ -29,7 +29,6 @@
                 <div class="title-table d-flex justify-content-between align-items-center mb-4">
                     <h5>Profil Mahasiswa</h5>
                     <button type="submit" class="btn btn-add">
-                        <i class="bi bi-check-circle me-1"></i>
                         Simpan Perubahan
                     </button>
                 </div>
@@ -82,22 +81,69 @@
                                     </div>
                                 </div>
 
-                                <!-- NIM -->
-                                <div class="mb-3">
-                                    <label for="nim_mahasiswa" class="form-label">NIM <span class="text-danger">*</span></label>
-                                    <input type="text" 
-                                           class="form-control @error('nim_mahasiswa') is-invalid @enderror" 
-                                           id="nim_mahasiswa" 
-                                           name="nim_mahasiswa" 
-                                           value="{{ old('nim_mahasiswa', $mahasiswa->nim_mahasiswa) }}"
-                                           data-original-value="{{ $mahasiswa->nim_mahasiswa }}"
-                                           pattern="[0-9]{10}"
-                                           maxlength="10"
-                                           required>
-                                    <div class="invalid-feedback" id="nim_mahasiswa_error">
-                                        @error('nim_mahasiswa'){{ $message }}@enderror
+                                    <div class="row mb-3">
+                                        <!-- NIM -->
+                                        <div class="col-md-6">
+                                            <label for="nim_mahasiswa" class="form-label">NIM <span class="text-danger">*</span></label>
+                                            <input type="text" 
+                                                class="form-control @error('nim_mahasiswa') is-invalid @enderror" 
+                                                id="nim_mahasiswa" 
+                                                name="nim_mahasiswa" 
+                                                value="{{ old('nim_mahasiswa', $mahasiswa->nim_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->nim_mahasiswa }}"
+                                                pattern="[0-9]{10}"
+                                                maxlength="10"
+                                                required>
+                                            <div class="invalid-feedback" id="nim_mahasiswa_error">
+                                                @error('nim_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
+
+                                        <!-- Kelas  -->
+                                        <div class="col-md-6">
+                                            <label for="kelas_mahasiswa" class="form-label">Kelas</label>
+                                            <input type="text" 
+                                                class="form-control @error('kelas_mahasiswa') is-invalid @enderror" 
+                                                id="kelas_mahasiswa" 
+                                                name="kelas_mahasiswa" 
+                                                value="{{ old('kelas_mahasiswa', $mahasiswa->kelas_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->kelas_mahasiswa }}">
+                                            <div class="invalid-feedback" id="kelas_mahasiswa_error">
+                                                @error('kelas_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <!-- Angkatan Mahasiswa -->
+                                            <label for="angkatan_mahasiswa" class="form-label">Angkatan Mahasiswa</label>
+                                            <input type="text" 
+                                                class="form-control @error('angkatan_mahasiswa') is-invalid @enderror" 
+                                                id="angkatan_mahasiswa" 
+                                                name="angkatan_mahasiswa" 
+                                                value="{{ old('angkatan_mahasiswa', $mahasiswa->angkatan_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->angkatan_mahasiswa }}">
+                                            <div class="invalid-feedback" id="angkatan_mahasiswa_error">
+                                                @error('angkatan_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
+
+                                        <!-- Program Studi -->
+                                        <div class="col-md-6">
+                                            <label for="program_studi_mahasiswa" class="form-label">Program Studi</label>
+                                            <select class="form-select @error('program_studi_mahasiswa') is-invalid @enderror" 
+                                                    id="program_studi_mahasiswa" 
+                                                    name="program_studi_mahasiswa"
+                                                    data-original-value="{{ $mahasiswa->program_studi_mahasiswa }}"
+                                                    required>
+                                                <option value="D4 Teknik Informatika" {{ old('program_studi_mahasiswa', $mahasiswa->program_studi_mahasiswa) == 'D4 Teknik Informatika' ? 'selected' : '' }}>D4 Teknik Informatika</option>
+                                                <option value="D4 Sistem Informasi Bisnis" {{ old('program_studi_mahasiswa', $mahasiswa->program_studi_mahasiswa) == 'D4 Sistem Informasi Bisnis' ? 'selected' : '' }}>D4 Sistem Informasi Bisnis</option>
+                                            </select>
+                                            
+                                        </div>
+                                    </div>
+
+                                
 
                                 <!-- Row untuk 2 kolom -->
                                 <div class="row mb-3">
@@ -191,7 +237,6 @@
                                 <div class="mb-3">
                                     <label for="password_mahasiswa" class="form-label">
                                         Password 
-                                        <small class="text-muted">(kosongkan jika tidak ingin mengubah)</small>
                                     </label>
                                     <input type="password" 
                                            class="form-control @error('password_mahasiswa') is-invalid @enderror" 
@@ -201,7 +246,6 @@
                                     <div class="invalid-feedback" id="password_mahasiswa_error">
                                         @error('password_mahasiswa'){{ $message }}@enderror
                                     </div>
-                                    <small class="text-muted">Jika kosong, password akan menggunakan NIM</small>
                                 </div>
                             </div>
                         </div>

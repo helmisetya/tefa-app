@@ -360,7 +360,7 @@ body {
 
 .anggota-proyek-container{
     margin-top: 20px;
-    margin-right:20px;
+    margin-left:20px;
     font-size: 14px;
 }
 
@@ -695,4 +695,129 @@ text-align: right;
 
 .text-tefa{
     color: #3C21F7
+}
+
+/* Honorarium Percentage Styles */
+.percentage-display {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 4px;
+    transition: color 0.3s ease;
+}
+
+.percentage-bar {
+    height: 4px;
+    background-color: #e9ecef;
+    border-radius: 2px;
+    margin-top: 2px;
+    overflow: hidden;
+    position: relative;
+}
+
+.percentage-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #28a745, #20c997);
+    transition: width 0.3s ease;
+    border-radius: 2px;
+    position: relative;
+}
+
+.percentage-over {
+    background: linear-gradient(90deg, #dc3545, #fd7e14) !important;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+}
+
+.summary-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 10px;
+    padding: 15px;
+    margin-top: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.summary-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+}
+
+.summary-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.summary-item:last-child {
+    margin-bottom: 0;
+    font-weight: bold;
+    border-top: 1px solid rgba(255,255,255,0.3);
+    padding-top: 8px;
+    font-size: 16px;
+}
+
+/* Error styling for over budget */
+.honorarium-error {
+    color: #dc3545;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .summary-card {
+        margin-top: 10px;
+        padding: 12px;
+    }
+    
+    .summary-item {
+        font-size: 13px;
+    }
+    
+    .percentage-display {
+        font-size: 11px;
+    }
+}
+
+.field-error {
+    color: #dc3545;
+    font-size: 12px;
+    margin-top: 5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    animation: fadeInError 0.3s ease-in;
+}
+
+.btn-filter.active {
+    background-color: #E2DEFF;
+    color: #3C21F7;
+    box-shadow: 0 2px 4px rgba(0,123,255,0.25) !important;
+}
+
+.btn-filter {
+    font-size:14px;
+    background-color: #f8f9fa;
+    color: #495057;
+    border: 1px solid #dee2e6;
+    transition: all 0.3s ease;
+}
+
+
+@media (max-width: 768px) {
+    .d-flex.gap-2 {
+        flex-direction: column;
+    }
+    
+    .btn-filter {
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
 }

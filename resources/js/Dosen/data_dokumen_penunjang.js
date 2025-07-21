@@ -3,8 +3,238 @@ $(document).ready(function() {
     let currentPage = 1;
     let perPage = 3;
 
-    loadDokumenPenunjang(1);
+    // Function untuk mendapatkan proyek ID
+    function getCurrentProyekId() {
+        // Coba dari window global variable dulu
+        if (window.currentProyekId) {
+            return window.currentProyekId;
+        }
+        
+        // Fallback ke input hidden jika ada
+        const proyekInput = $('input[name="proyek_id"]');
+        if (proyekInput.length && proyekInput.val()) {
+            return proyekInput.val();
+        }
+        
+        // Fallback ke dropdown selector
+        const selectedOption = $('#proyekSelector option:selected');
+        if (selectedOption.length && selectedOption.val()) {
+            return selectedOption.val();
+        }
+        
+        return null;
+    }
 
+    // Wait for proyek to be loaded before initializing
+    function initializeDokumenPenunjang() {
+        const proyekId = getCurrentProyekId();
+        if (proyekId) {
+            loadDokumenPenunjang(1);
+            // Re-attach events after content is loaded
+            attachDokumenEvents();
+        }
+    }
+
+    // Function to attach/re-attach events - ini yang penting untuk fix masalah
+    function attachDokumenEvents() {
+        console.log("Attaching dokumen events...");
+        
+        // Remove existing event listeners to prevent duplicates
+        $(document).off('click', '#btnTambahDokumen');
+        $(document).off('click', '#btnSimpanDokumen');
+        $(document).off('click', '#btnBatalPreview');
+        $(document).off('click', '.btn-preview-delete');
+        
+        // Use event delegation for dynamically loaded content
+        $(document).on('click', '#btnTambahDokumen', function() {
+            console.log("Tambah Dokumen Penunjang button clicked");
+            const namaDokumen = $("#nama_dokumen_penunjang").val();
+            const jenisDokumenId = $("#jenis_dokumen_penunjang_id").val();
+            const jenisDokumenText = $("#jenis_dokumen_penunjang_id option:selected").text();
+            const fileInput = $("#file_dokumen_penunjang")[0];
+            
+            // Validate form
+            if (!namaDokumen || !jenisDokumenId || fileInput.files.length === 0) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Formulir Tidak Lengkap',
+                        text: 'Silakan lengkapi semua field formulir'
+                    });
+                } else {
+                    alert('Silakan lengkapi semua field formulir');
+                }
+                return;
+            }
+            
+            // Create document object
+            const newDocument = {
+                id: Date.now(), // Temporary ID for client-side management
+                nama_dokumen_penunjang: namaDokumen,
+                jenis_dokumen_penunjang_id: jenisDokumenId,
+                jenis_dokumen: jenisDokumenText,
+                file: fileInput.files[0],
+                fileName: fileInput.files[0].name
+            };
+            
+            // Add to documents array
+            documentsToSave.push(newDocument);
+            
+            // Update preview table
+            updatePreviewTable();
+            
+            // Reset form inputs
+            $("#nama_dokumen_penunjang").val('');
+            $("#jenis_dokumen_penunjang_id").val('');
+            $("#file_dokumen_penunjang").val('');
+            
+            // Scroll to preview section if first document
+            if (documentsToSave.length === 1) {
+                $("#previewDokumenSection").removeClass("d-none");
+                $('html, body').animate({
+                    scrollTop: $("#previewDokumenSection").offset().top - 100
+                }, 500);
+            }
+        });
+
+        // Event untuk tombol simpan dokumen
+        $(document).on('click', '#btnSimpanDokumen', function() {
+            if (documentsToSave.length === 0) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Tidak Ada Dokumen',
+                    text: 'Tidak ada dokumen untuk disimpan'
+                });
+                return;
+            }
+            
+            const proyekId = getCurrentProyekId();
+            if (!proyekId) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Proyek ID tidak ditemukan. Silakan refresh halaman.'
+                });
+                return;
+            }
+            
+            let successCount = 0;
+            let errorCount = 0;
+            const totalDocuments = documentsToSave.length;
+            
+            Swal.fire({
+                title: 'Menyimpan Dokumen...',
+                html: `Menyimpan 0 dari ${totalDocuments}`,
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            const saveNextDocument = (index) => {
+                if (index >= documentsToSave.length) {
+                    if (errorCount === 0) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: `${successCount} dokumen berhasil disimpan`
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Selesai Dengan Peringatan',
+                            html: `${successCount} dokumen berhasil disimpan<br>${errorCount} dokumen gagal disimpan`
+                        });
+                    }
+                    documentsToSave = [];
+                    $("#previewDokumenSection").addClass("d-none");
+                    
+                    setTimeout(function() {
+                        currentPage = 1;
+                        loadDokumenPenunjang(currentPage);
+                    }, 500);
+                    
+                    return;
+                }
+                
+                const doc = documentsToSave[index];
+                const formData = new FormData();
+                formData.append('proyek_id', proyekId);
+                formData.append('nama_dokumen_penunjang', doc.nama_dokumen_penunjang);
+                formData.append('jenis_dokumen_penunjang_id', doc.jenis_dokumen_penunjang_id);
+                formData.append('file_dokumen_penunjang', doc.file);
+                formData.append('_token', $('meta[name="csrf-token"]').attr('content'));
+                
+                Swal.update({
+                    html: `Menyimpan ${index + 1} dari ${totalDocuments}`
+                });
+                
+                $.ajax({
+                    url: `/dosen/proyek/dokumen-penunjang`, 
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    headers: {
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            successCount++;
+                        } else {
+                            errorCount++;
+                            console.error('Error saving document:', response.message);
+                        }
+                        saveNextDocument(index + 1);
+                    },
+                    error: function(xhr) {
+                        errorCount++;
+                        console.error('Error saving document:', xhr.responseText);
+                        
+                        // Process next document
+                        saveNextDocument(index + 1);
+                    }
+                });
+            };
+            
+            // Start saving documents
+            saveNextDocument(0);
+        });
+
+        // Event untuk tombol batal preview
+        $(document).on('click', '#btnBatalPreview', function() {
+            documentsToSave = [];
+            $("#previewDokumenSection").addClass("d-none");
+        });
+
+        // Event untuk tombol delete di preview table
+        $(document).on('click', '.btn-preview-delete', function() {
+            const docId = $(this).data("id");
+            removeDocumentFromPreview(docId);
+        });
+    }
+
+    // Listen for proyek detail loaded event
+    document.addEventListener('proyekDetailLoaded', function(event) {
+        console.log("Proyek detail loaded event received");
+        if (event.detail && event.detail.proyekId) {
+            window.currentProyekId = event.detail.proyekId;
+            currentPage = 1; // Reset to first page
+            
+            // Wait a bit for DOM to be fully rendered
+            setTimeout(function() {
+                loadDokumenPenunjang(1);
+                attachDokumenEvents(); // Re-attach events
+            }, 100);
+        }
+    });
+
+    // Initialize if proyek is already available
+    setTimeout(function() {
+        initializeDokumenPenunjang();
+    }, 1000); // Increased timeout
+
+    // Load SweetAlert if not available
     if (typeof Swal === 'undefined') {
         document.write('<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"><\/script>');
     }
@@ -32,7 +262,6 @@ $(document).ready(function() {
             $('html, body').animate({
                 scrollTop: dokumenSection.offset().top - 80 
             }, 500);
-            
         }
     }
 
@@ -43,7 +272,8 @@ $(document).ready(function() {
         $("#dokumenPaginationInfo").html(`Showing ${from} to ${to} of ${total} entries`);
     }
     
-    $('#searchDokumenForm').on('submit', function(e) {
+    // Search form dengan event delegation
+    $(document).on('submit', '#searchDokumenForm', function(e) {
         e.preventDefault();
         const searchValue = $('#searchDokumenPenunjang').val();
         
@@ -57,57 +287,6 @@ $(document).ready(function() {
         currentPage = 1;
         loadDokumenPenunjang(currentPage);
         scrollToDokumenSection();
-    });
-    
-    
-    $("#btnTambahDokumen").on("click", function() {
-        const namaDokumen = $("#nama_dokumen_penunjang").val();
-        const jenisDokumenId = $("#jenis_dokumen_penunjang_id").val();
-        const jenisDokumenText = $("#jenis_dokumen_penunjang_id option:selected").text();
-        const fileInput = $("#file_dokumen_penunjang")[0];
-        
-        // Validate form
-        if (!namaDokumen || !jenisDokumenId || fileInput.files.length === 0) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Formulir Tidak Lengkap',
-                    text: 'Silakan lengkapi semua field formulir'
-                });
-            } else {
-                alert('Silakan lengkapi semua field formulir');
-            }
-            return;
-        }
-        
-        // Create document object
-        const newDocument = {
-            id: Date.now(), // Temporary ID for client-side management
-            nama_dokumen_penunjang: namaDokumen,
-            jenis_dokumen_penunjang_id: jenisDokumenId,
-            jenis_dokumen: jenisDokumenText,
-            file: fileInput.files[0],
-            fileName: fileInput.files[0].name
-        };
-        
-        // Add to documents array
-        documentsToSave.push(newDocument);
-        
-        // Update preview table
-        updatePreviewTable();
-        
-        // Reset form inputs
-        $("#nama_dokumen_penunjang").val('');
-        $("#jenis_dokumen_penunjang_id").val('');
-        $("#file_dokumen_penunjang").val('');
-        
-        // Scroll to preview section if first document
-        if (documentsToSave.length === 1) {
-            $("#previewDokumenSection").removeClass("d-none");
-            $('html, body').animate({
-                scrollTop: $("#previewDokumenSection").offset().top - 100
-            }, 500);
-        }
     });
     
     function updatePreviewTable() {
@@ -133,12 +312,6 @@ $(document).ready(function() {
                 </tr>
             `);
         });
-        
-        // Attach delete events
-        $(".btn-preview-delete").on("click", function() {
-            const docId = $(this).data("id");
-            removeDocumentFromPreview(docId);
-        });
     }
     
     function removeDocumentFromPreview(id) {
@@ -150,109 +323,26 @@ $(document).ready(function() {
             updatePreviewTable();
         }
     }
-    
-    $("#btnBatalPreview").on("click", function() {
-        documentsToSave = [];
-        $("#previewDokumenSection").addClass("d-none");
-    });
-    
-    // Fungsi untuk menyimpan dokumen
-    $("#btnSimpanDokumen").on("click", function() {
-        if (documentsToSave.length === 0) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Tidak Ada Dokumen',
-                text: 'Tidak ada dokumen untuk disimpan'
-            });
+
+    // Rest of the functions remain the same...
+    function loadDokumenPenunjang(page = 1) {
+        const proyekId = getCurrentProyekId();
+        
+        if (!proyekId) {
+            console.warn('Proyek ID not available, skipping dokumen load');
+            $("#tableDokumenPenunjang tbody").html(`
+                <tr>
+                    <td colspan="4" class="text-center py-4">
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Silakan pilih proyek terlebih dahulu
+                        </div>
+                    </td>
+                </tr>
+            `);
             return;
         }
         
-        let successCount = 0;
-        let errorCount = 0;
-        const totalDocuments = documentsToSave.length;
-        
-        Swal.fire({
-            title: 'Menyimpan Dokumen...',
-            html: `Menyimpan 0 dari ${totalDocuments}`,
-            allowOutsideClick: false,
-            didOpen: () => {
-                Swal.showLoading();
-            }
-        });
-        
-        const saveNextDocument = (index) => {
-            if (index >= documentsToSave.length) {
-                if (errorCount === 0) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: `${successCount} dokumen berhasil disimpan`
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Selesai Dengan Peringatan',
-                        html: `${successCount} dokumen berhasil disimpan<br>${errorCount} dokumen gagal disimpan`
-                    });
-                }
-                documentsToSave = [];
-                $("#previewDokumenSection").addClass("d-none");
-                
-                setTimeout(function() {
-                    currentPage = 1;
-                    loadDokumenPenunjang(currentPage);
-                }, 500);
-                
-                return;
-            }
-            
-            const doc = documentsToSave[index];
-            const formData = new FormData();
-            formData.append('proyek_id', $('input[name="proyek_id"]').val());
-            formData.append('nama_dokumen_penunjang', doc.nama_dokumen_penunjang);
-            formData.append('jenis_dokumen_penunjang_id', doc.jenis_dokumen_penunjang_id);
-            formData.append('file_dokumen_penunjang', doc.file);
-            formData.append('_token', $('meta[name="csrf-token"]').attr('content'));
-            
-            Swal.update({
-                html: `Menyimpan ${index + 1} dari ${totalDocuments}`
-            });
-            
-            $.ajax({
-                url: `/dosen/proyek/dokumen-penunjang`, 
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                },
-                success: function(response) {
-                    if (response.success) {
-                        successCount++;
-                    } else {
-                        errorCount++;
-                        console.error('Error saving document:', response.message);
-                    }
-                    saveNextDocument(index + 1);
-                },
-                error: function(xhr) {
-                    errorCount++;
-                    console.error('Error saving document:', xhr.responseText);
-                    
-                    // Process next document
-                    saveNextDocument(index + 1);
-                }
-            });
-        };
-        
-        // Start saving documents
-        saveNextDocument(0);
-    });
-    
-
-    function loadDokumenPenunjang(page = 1) {
-        const proyekId = $('input[name="proyek_id"]').val();
         const searchParam = $("#searchDokumenPenunjang").val() || '';
     
         $("#tableDokumenPenunjang tbody").html(`
@@ -331,6 +421,14 @@ $(document).ready(function() {
             },
             error: function(xhr) {
                 console.error("Error loading dokumen:", xhr.responseText);
+                let errorMessage = 'Terjadi kesalahan saat memuat data';
+                
+                if (xhr.status === 403) {
+                    errorMessage = 'Anda tidak memiliki akses ke proyek ini';
+                } else if (xhr.status === 401) {
+                    errorMessage = 'Session telah berakhir, silakan login kembali';
+                }
+                
                 $("#tableDokumenPenunjang tbody").html(`
                     <tr>
                         <td colspan="4" class="text-center text-danger py-4">
@@ -339,7 +437,7 @@ $(document).ready(function() {
                                 <path d="M15 9L9 15" stroke="#FF5757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                                 <path d="M9 9L15 15" stroke="#FF5757" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
-                            <p>Terjadi kesalahan saat memuat data</p>
+                            <p>${errorMessage}</p>
                             <p class="small text-muted">Silakan coba lagi nanti</p>
                         </td>
                     </tr>

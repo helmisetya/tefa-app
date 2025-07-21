@@ -22,15 +22,10 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
         return $profesionalId;
     }
 
-    /**
-     * ✅ TAMBAHAN: Helper method untuk memverifikasi hak akses proyek
-     * Memastikan profesional yang login adalah project leader dari proyek tersebut
-     */
     private function verifyProjectAccess($proyekId)
     {
         $profesionalId = $this->getProfesionalId();
         
-        // Handle jika getProfesionalId() return response (error case)
         if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
             return false;
         }
@@ -52,15 +47,11 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
         return $hasAccess;
     }
 
-    /**
-     * ✅ TAMBAHAN: Helper method untuk memverifikasi hak akses transaksi
-     * Memastikan transaksi berada dalam proyek yang dipimpin profesional login
-     */
+
     private function verifyTransactionAccess($transaksiId)
     {
         $profesionalId = $this->getProfesionalId();
         
-        // Handle jika getProfesionalId() return response (error case)
         if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
             return false;
         }
@@ -84,9 +75,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
         return $hasAccess;
     }
 
-    /**
-     * ✅ TAMBAHAN: Helper method untuk response unauthorized
-     */
+
     private function unauthorizedResponse($message = 'Anda tidak memiliki akses ke data ini')
     {
         return response()->json([
@@ -99,68 +88,89 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     {
         $profesionalId = $this->getProfesionalId();
         
-        // Handle jika getProfesionalId() return response (error case)
         if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
             return $profesionalId;
         }
         
-        $search = $request->get('search');
-        $query = DB::table('m_proyek')
-            ->select(
-                'm_proyek.proyek_id as id',
-                'm_proyek.nama_proyek',
-                'm_proyek.deskripsi_proyek',
-                'm_proyek.tanggal_mulai',
-                'm_proyek.tanggal_selesai',
-                'm_proyek.status_proyek',
-                'm_proyek.dana_pendanaan',
-                't_project_leader.leader_type',
-                DB::raw('CASE
-                    WHEN t_project_leader.leader_type = "Profesional" THEN d_profesional.nama_profesional
-                    ELSE NULL
-                END as nama_project_leader')
-            )
-            ->whereNull('m_proyek.deleted_at')
-            ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
-            ->join('m_jenis_proyek', 'm_proyek.jenis_proyek_id', '=', 'm_jenis_proyek.jenis_proyek_id')
-            ->join('t_project_leader', 'm_proyek.proyek_id', '=', 't_project_leader.proyek_id')
-            ->leftJoin('d_profesional', function($join) {
-                $join->on('t_project_leader.leader_id', '=', 'd_profesional.profesional_id')
-                     ->where('t_project_leader.leader_type', '=', 'Profesional');
-            })
-            ->where('t_project_leader.leader_type', '=', 'Profesional')
-            ->where('t_project_leader.leader_id', '=', $profesionalId);
+        // Cek apakah ada proyek aktif di session
+        $activeProyekId = session('active_proyek_id');
+        
+        if ($activeProyekId) {
+            $involvement = DB::table('m_proyek')
+                ->leftJoin('t_project_leader', function($join) use ($profesionalId) {
+                    $join->on('m_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+                        ->where('t_project_leader.leader_type', 'Profesional')
+                        ->where('t_project_leader.leader_id', $profesionalId);
+                })
+                ->leftJoin('t_project_member_profesional', function($join) use ($profesionalId) {
+                    $join->on('m_proyek.proyek_id', '=', 't_project_member_profesional.proyek_id')
+                        ->where('t_project_member_profesional.profesional_id', $profesionalId)
+                        ->whereNull('t_project_member_profesional.deleted_at');
+                })
+                ->where('m_proyek.proyek_id', $activeProyekId)
+                ->whereNull('m_proyek.deleted_at')
+                ->select(
+                    'm_proyek.proyek_id',
+                    'm_proyek.nama_proyek',
+                    't_project_leader.leader_id as is_leader',
+                    't_project_member_profesional.profesional_id as is_member'
+                )
+                ->first();
             
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('m_proyek.nama_proyek', 'like', '%' . $search . '%')
-                  ->orWhere('m_proyek.status_proyek', 'like', '%' . $search . '%')
-                  ->orWhere('d_profesional.nama_profesional', 'like', '%' . $search . '%');
-            });
+            if ($involvement) {
+                if ($involvement->is_leader) {
+                    // Jika project leader, redirect ke halaman keuangan
+                    return redirect()->route('profesional.detailDataKeluarKeuanganProyek', $activeProyekId);
+                } else {
+                    // Jika hanya member, redirect ke no access tapi session tetap ada
+                    return redirect()->route('profesional.noKeuanganAccess');
+                }
+            } else {
+                // Jika tidak terlibat sama sekali, clear session
+                session()->forget('active_proyek_id');
+            }
         }
         
-        $proyek = $query->orderByRaw("FIELD (m_proyek.status_proyek, 'In Progress', 'Initiation', 'Done')")
-                        ->paginate(10);
-                        
-        return view('pages.Profesional.DataKeuangan.table_proyek_dana_keluar', [
-            'proyek' => $proyek,
-            'search' => $search,
-            'titleSidebar' => 'Data Pengeluaran Keuangan Proyek'
-        ]);
+        // Cari proyek dimana profesional adalah project leader untuk set default
+        $proyekAsLeader = DB::table('m_proyek')
+            ->join('t_project_leader', 'm_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+            ->where('t_project_leader.leader_type', 'Profesional')
+            ->where('t_project_leader.leader_id', $profesionalId)
+            ->whereNull('m_proyek.deleted_at')
+            ->orderByRaw("FIELD (m_proyek.status_proyek, 'In Progress', 'Initiation', 'Done')")
+            ->first();
+        
+        if ($proyekAsLeader) {
+            // Set sebagai proyek aktif dan redirect ke keuangan
+            session(['active_proyek_id' => $proyekAsLeader->proyek_id]);
+            return redirect()->route('profesional.detailDataKeluarKeuanganProyek', $proyekAsLeader->proyek_id);
+        }
+        
+        // Cek apakah ada proyek dimana profesional sebagai member
+        $proyekAsMember = DB::table('m_proyek')
+            ->join('t_project_member_profesional', 'm_proyek.proyek_id', '=', 't_project_member_profesional.proyek_id')
+            ->where('t_project_member_profesional.profesional_id', $profesionalId)
+            ->whereNull('m_proyek.deleted_at')
+            ->whereNull('t_project_member_profesional.deleted_at')
+            ->orderByRaw("FIELD (m_proyek.status_proyek, 'In Progress', 'Initiation', 'Done')")
+            ->first();
+        
+        if ($proyekAsMember) {
+            // Set sebagai proyek aktif dan redirect ke no access
+            session(['active_proyek_id' => $proyekAsMember->proyek_id]);
+            return redirect()->route('profesional.noKeuanganAccess');
+        }
+        
+        // Jika tidak terlibat dalam proyek apapun
+        return redirect()->route('profesional.noKeuanganAccess')->with('error', 'Anda belum terlibat dalam proyek apapun');
     }
 
     public function getTransaksiDetailForEdit(Request $request, $proyekId, $transaksiId)
     {
         try {
-            // ✅ VERIFIKASI HAK AKSES PROYEK
             if (!$this->verifyProjectAccess($proyekId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses ke proyek ini');
             }
-
-            Log::info('Getting transaction detail for edit', [
-                'proyek_id' => $proyekId,
-                'transaksi_id' => $transaksiId
-            ]);
 
             // Get transaction details with all related data
             $transaksi = DB::table('t_keuangan_tefa')
@@ -191,11 +201,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 ->first();
 
             if (!$transaksi) {
-                Log::warning('Transaction not found or not accessible', [
-                    'proyek_id' => $proyekId,
-                    'transaksi_id' => $transaksiId
-                ]);
-                
                 return response()->json([
                     'success' => false,
                     'message' => 'Data transaksi tidak ditemukan atau tidak dapat diakses'
@@ -239,12 +244,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error getting transaction detail for edit: ' . $e->getMessage(), [
-                'proyek_id' => $proyekId,
-                'transaksi_id' => $transaksiId,
-                'trace' => $e->getTraceAsString()
-            ]);
-
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengambil data transaksi'
@@ -257,7 +256,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
         DB::beginTransaction();
         
         try {
-            // ✅ VERIFIKASI HAK AKSES TRANSAKSI
             if (!$this->verifyTransactionAccess($transaksiId)) {
                 DB::rollBack();
                 return $this->unauthorizedResponse('Anda tidak memiliki akses untuk menghapus transaksi ini');
@@ -278,7 +276,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error deleting transaction: ' . $e->getMessage());
             
             return response()->json([
                 'success' => false,
@@ -289,7 +286,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     
     public function downloadBuktiTransaksi($fileName)
     {
-        // ✅ VERIFIKASI KEPEMILIKAN FILE MELALUI TRANSAKSI
         $profesionalId = $this->getProfesionalId();
         
         if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
@@ -352,9 +348,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 'count' => $subJenis->count()
             ]);
             
-        } catch (\Exception $e) {
-            Log::error('Error getting sub jenis transaksi: ' . $e->getMessage());
-            
+        } catch (\Exception $e) {   
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengambil data',
@@ -365,7 +359,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
 
     public function getDataKeluarKeuanganProyek(Request $request, $proyekId)
     {
-        // ✅ VERIFIKASI HAK AKSES PROYEK
         if (!$this->verifyProjectAccess($proyekId)) {
             return redirect()->route('profesional.dataKeluarKeuanganProyek')
                 ->with('error', 'Anda tidak memiliki akses ke proyek ini');
@@ -373,12 +366,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
 
         // Get project details
         $proyek = DB::table('m_proyek')
-            ->select(
-                'm_proyek.proyek_id',
-                'm_proyek.nama_proyek',
-                'm_proyek.dana_pendanaan',
-                'm_proyek.status_proyek'
-            )
             ->where('proyek_id', $proyekId)
             ->whereNull('deleted_at')
             ->first();
@@ -401,13 +388,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
         
         // Get subkategori pengeluaran - ENHANCED to handle empty cases better
         $subkategoriPengeluaran = $this->getSubkategoriPengeluaranForProyek();
-        
-        // Enhanced logging for debugging
-        Log::info('Subkategori pengeluaran for proyek', [
-            'proyek_id' => $proyekId,
-            'subkategori_count' => $subkategoriPengeluaran->count(),
-            'has_subkategori' => $subkategoriPengeluaran->count() > 0
-        ]);
         
         // Get total income for this project
         $totalPengeluaran = DB::table('t_keuangan_tefa')
@@ -462,19 +442,9 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 ->orderBy('m_sub_jenis_transaksi.nama_sub_jenis_transaksi', 'asc')
                 ->get();
             
-            Log::info('Subkategori lookup result', [
-                'count' => $subkategori->count(),
-                'jenis_transaksi_id' => $jenisTransaksiId,
-                'jenis_keuangan_id' => $jenisKeuanganId,
-                'subkategori_names' => $subkategori->pluck('nama_sub_jenis_transaksi')->toArray()
-            ]);
-            
             return $subkategori;
             
         } catch (\Exception $e) {
-            Log::error('Error getting subkategori pengeluaran for proyek: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
             return collect([]);
         }
     }
@@ -482,21 +452,11 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     public function tambahTransaksiPengeluaran(Request $request)
     {
         try {
-            // ✅ VERIFIKASI HAK AKSES PROYEK
             $proyekId = $request->input('proyek_id');
             if (!$proyekId || !$this->verifyProjectAccess($proyekId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses untuk menambah transaksi pada proyek ini');
             }
 
-            Log::info('Tambah transaksi pengeluaran request:', [
-                'is_single' => $request->input('is_single'),
-                'tanggal_transaksi' => $request->input('tanggal_transaksi'),
-                'has_file' => $request->hasFile('bukti_transaksi'),
-                'has_subkategori' => $request->filled('subkategori_pengeluaran_id'),
-                'subkategori_value' => $request->input('subkategori_pengeluaran_id'),
-                'data_length' => $request->input('pengeluaran_data') ? strlen($request->input('pengeluaran_data')) : 0
-            ]);
-            
             // Get the IDs for "Pengeluaran" and "Proyek"
             $pengeluaranId = DB::table('m_jenis_transaksi')
                 ->where('nama_jenis_transaksi', 'Pengeluaran')
@@ -547,12 +507,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             
             $validator = Validator::make($request->all(), $validationRules);
             
-            if ($validator->fails()) {
-                Log::warning('Validation failed for tambah transaksi pengeluaran', [
-                    'errors' => $validator->errors()->toArray(),
-                    'request_data' => $request->except(['bukti_transaksi'])
-                ]);
-                
+            if ($validator->fails()) {          
                 return response()->json([
                     'success' => false,
                     'message' => 'Validasi gagal',
@@ -596,13 +551,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 'created_at' => now(),
                 'created_by' => auth()->user()->id ?? session('user_id'),
             ];
-            
-            Log::info('Data to be inserted:', [
-                'keuangan_tefa_id' => $transaksiId,
-                'tanggal_transaksi' => $tanggalTransaksi,
-                'sub_jenis_transaksi_id' => $subkategoriId,
-                'has_subkategori' => !is_null($subkategoriId)
-            ]);
+        
             
             // Handle file upload
             if ($request->hasFile('bukti_transaksi')) {
@@ -625,14 +574,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             DB::table('t_keuangan_tefa')->insert($data);
             
             DB::commit();
-            
-            Log::info('Transaction successfully inserted', [
-                'keuangan_tefa_id' => $transaksiId,
-                'proyek_id' => $request->proyek_id,
-                'tanggal_saved' => $tanggalTransaksi,
-                'has_subkategori' => !is_null($subkategoriId)
-            ]);
-            
+
             return response()->json([
                 'success' => true,
                 'message' => 'Transaksi pengeluaran berhasil ditambahkan'
@@ -640,10 +582,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error adding income transaction: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString(),
-                'request_data' => $request->except(['bukti_transaksi'])
-            ]);
             
             return response()->json([
                 'success' => false,
@@ -655,17 +593,10 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     public function storeWithFiles(Request $request)
     {
         try {
-            // ✅ VERIFIKASI HAK AKSES PROYEK
             $proyekId = $request->input('proyek_id');
             if (!$proyekId || !$this->verifyProjectAccess($proyekId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses untuk menambah transaksi pada proyek ini');
             }
-
-            Log::info('Store with files request received', [
-                'has_file_main' => $request->hasFile('bukti_transaksi'),
-                'data_length' => $request->input('pengeluaran_data') ? strlen($request->input('pengeluaran_data')) : 0,
-                'request_keys' => array_keys($request->all())
-            ]);
             
             // Get the IDs for "Pengeluaran" and "Proyek"
             $pengeluaranId = DB::table('m_jenis_transaksi')
@@ -679,24 +610,14 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             $jsonData = $request->input('pengeluaran_data');
             
             if (empty($jsonData)) {
-                Log::error('No pengeluaran_data received in request');
                 throw new \Exception('Tidak ada data pengeluaran untuk disimpan');
             }
             
             $pengeluaranData = json_decode($jsonData, true);
             
             if (empty($pengeluaranData)) {
-                Log::error('Failed to decode JSON or empty array', ['json_data' => $jsonData]);
                 throw new \Exception('Data pengeluaran tidak valid atau kosong');
             }
-            
-            Log::info('Multiple pengeluaran data to process:', [
-                'count' => count($pengeluaranData),
-                'sample_item' => isset($pengeluaranData[0]) ? [
-                    'has_subkategori' => !empty($pengeluaranData[0]['subkategori_pengeluaran_id']),
-                    'subkategori_id' => $pengeluaranData[0]['subkategori_pengeluaran_id'] ?? 'null'
-                ] : null
-            ]);
             
             // Sort the items by sequence to maintain the order they were added in the form
             usort($pengeluaranData, function($a, $b) {
@@ -720,11 +641,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 
                 if ($request->hasFile($fileKey)) {
                     $file = $request->file($fileKey);
-                    Log::info("Processing file for item {$itemId}", [
-                        'name' => $file->getClientOriginalName(),
-                        'size' => $file->getSize(),
-                        'mime' => $file->getMimeType()
-                    ]);
                     
                     if ($file->isValid()) {
                         // Create directory if needed
@@ -739,7 +655,7 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                         // Move file to destination
                         if ($file->move($uploadPath, $filename)) {
                             $filePath = 'uploads/keuangan_tefa/' . $filename;
-                            Log::info("File for item {$itemId} saved to {$filePath}");
+                            
                         } else {
                             Log::error("Failed to move file for item {$itemId}");
                         }
@@ -776,12 +692,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                     'entry_sequence' => isset($item['sequence']) ? $item['sequence'] : null,
                 ];
                 
-                Log::info("Preparing to insert record for item {$itemId}", [
-                    'keuangan_tefa_id' => $keuanganTefaId,
-                    'has_subkategori' => !is_null($subkategoriId),
-                    'subkategori_id' => $subkategoriId
-                ]);
-                
                 // Insert into database
                 DB::table('t_keuangan_tefa')->insert($data);
                 
@@ -796,12 +706,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 ->whereIn('keuangan_tefa_id', $processedRecords)
                 ->get();
             
-            Log::info('Successfully stored multiple pengeluaran records', [
-                'total_records' => count($results),
-                'records_with_subkategori' => $results->whereNotNull('sub_jenis_transaksi_id')->count(),
-                'records_without_subkategori' => $results->whereNull('sub_jenis_transaksi_id')->count()
-            ]);
-            
             return response()->json([
                 'success' => true,
                 'message' => 'Data pengeluaran berhasil disimpan',
@@ -811,9 +715,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error storing pengeluaran with files: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
             
             return response()->json([
                 'success' => false,
@@ -825,7 +726,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     public function getTransaksiDetail(Request $request, $transaksiId)
     {
         try {
-            // ✅ VERIFIKASI HAK AKSES TRANSAKSI
             if (!$this->verifyTransactionAccess($transaksiId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses ke transaksi ini');
             }
@@ -886,23 +786,12 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 'file_url' => $transaksi->bukti_transaksi ? asset($transaksi->bukti_transaksi) : null
             ];
 
-            Log::info('Transaction detail retrieved successfully', [
-                'transaksi_id' => $transaksiId,
-                'tanggal_formatted' => $tanggalFormatted,
-                'has_subkategori' => !empty($transaksi->sub_jenis_transaksi_id)
-            ]);
-
             return response()->json([
                 'success' => true,
                 'data' => $formattedData
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Error getting transaction detail: ' . $e->getMessage(), [
-                'transaksi_id' => $transaksiId,
-                'trace' => $e->getTraceAsString()
-            ]);
-
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat mengambil data transaksi'
@@ -913,18 +802,9 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
     public function updateTransaksiPengeluaran(Request $request, $transaksiId)
     {
         try {
-            // ✅ VERIFIKASI HAK AKSES TRANSAKSI
             if (!$this->verifyTransactionAccess($transaksiId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses untuk mengupdate transaksi ini');
             }
-
-            Log::info('Update transaksi pengeluaran request:', [
-                'transaksi_id' => $transaksiId,
-                'tanggal_transaksi' => $request->input('edit_tanggal_transaksi'),
-                'has_file' => $request->hasFile('edit_file_keuangan_tefa'),
-                'has_subkategori' => $request->filled('edit_sub_jenis_transaksi_id'),
-                'subkategori_value' => $request->input('edit_sub_jenis_transaksi_id'),
-            ]);
 
             // Get the default IDs
             $pengeluaranRecord = DB::table('m_jenis_transaksi')
@@ -980,12 +860,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             ]);
 
             if ($validator->fails()) {
-                Log::warning('Validation failed for update transaksi pengeluaran', [
-                    'errors' => $validator->errors()->toArray(),
-                    'transaksi_id' => $transaksiId,
-                    'subkategori_required' => $isSubkategoriRequired
-                ]);
-
                 return response()->json([
                     'success' => false,
                     'message' => 'Validasi gagal',
@@ -1081,14 +955,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
 
             DB::commit();
 
-            Log::info('Transaction successfully updated', [
-                'keuangan_tefa_id' => $transaksiId,
-                'tanggal_updated' => $tanggalTransaksi,
-                'has_subkategori' => !is_null($subkategoriId),
-                'subkategori_required' => $isSubkategoriRequired,
-                'file_updated' => $request->hasFile('edit_file_keuangan_tefa')
-            ]);
-
             return response()->json([
                 'success' => true,
                 'message' => 'Transaksi pengeluaran berhasil diperbarui'
@@ -1096,11 +962,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error updating income transaction: ' . $e->getMessage(), [
-                'transaksi_id' => $transaksiId,
-                'trace' => $e->getTraceAsString()
-            ]);
-
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal memperbarui transaksi: ' . $e->getMessage()
@@ -1136,14 +997,12 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
             return $count > 0; 
             
         } catch (\Exception $e) {
-            Log::error('Error checking if subkategori required: ' . $e->getMessage());
             return false;
         }
     }
 
     public function getDataTransaksiProyek(Request $request, $proyekId)
     {
-        // ✅ VERIFIKASI HAK AKSES PROYEK
         if (!$this->verifyProjectAccess($proyekId)) {
             return response()->json([
                 'success' => false,
@@ -1338,7 +1197,6 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 ], 400);
             }
 
-            // ✅ VERIFIKASI HAK AKSES PROYEK
             if (!$this->verifyProjectAccess($proyekId)) {
                 return $this->unauthorizedResponse('Anda tidak memiliki akses ke proyek ini');
             }
@@ -1412,15 +1270,142 @@ class DataKeluarKeuanganProyekProfesionalController extends Controller
                 ]
             ]);
 
-        } catch (\Exception $e) {
-            Log::error('Error getting summary: ' . $e->getMessage(), [
-                'proyek_id' => $proyekId,
-                'trace' => $e->getTraceAsString()
-            ]);
-            
+        } catch (\Exception $e) {           
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mendapatkan ringkasan data: ' . $e->getMessage()
+            ], 500);
+        }
+    } 
+
+    public function noKeuanganAccess(Request $request)
+    {
+        $profesionalId = $this->getProfesionalId();
+        
+        if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
+            return $profesionalId;
+        }
+        
+        $activeProyekId = session('active_proyek_id');
+        $activeProyek = null;
+        
+        if ($activeProyekId) {
+            $activeProyek = DB::table('m_proyek')
+                ->leftJoin('t_project_leader', function($join) {
+                    $join->on('m_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+                        ->where('t_project_leader.leader_type', 'Profesional');
+                })
+                ->leftJoin('d_profesional', 't_project_leader.leader_id', '=', 'd_profesional.profesional_id')
+                ->where('m_proyek.proyek_id', $activeProyekId)
+                ->whereNull('m_proyek.deleted_at')
+                ->first();
+        }
+        
+        // Cek semua proyek yang diikuti profesional (sebagai leader atau member)
+        $allProyek = DB::table('m_proyek')
+            ->leftJoin('t_project_leader', function($join) use ($profesionalId) {
+                $join->on('m_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+                    ->where('t_project_leader.leader_type', 'Profesional')
+                    ->where('t_project_leader.leader_id', $profesionalId);
+            })
+            ->leftJoin('t_project_member_profesional', function($join) use ($profesionalId) {
+                $join->on('m_proyek.proyek_id', '=', 't_project_member_profesional.proyek_id')
+                    ->where('t_project_member_profesional.profesional_id', $profesionalId)
+                    ->whereNull('t_project_member_profesional.deleted_at');
+            })
+            ->leftJoin('d_profesional', 't_project_leader.leader_id', '=', 'd_profesional.profesional_id')
+            ->where(function($query) use ($profesionalId) {
+                $query->whereNotNull('t_project_leader.leader_id')
+                    ->orWhereNotNull('t_project_member_profesional.profesional_id');
+            })
+            ->whereNull('m_proyek.deleted_at')
+            ->select(
+                'm_proyek.nama_proyek',
+                'm_proyek.status_proyek',
+                't_project_leader.leader_id as is_leader',
+                't_project_member_profesional.profesional_id as is_member',
+                'd_profesional.nama_profesional as nama_project_leader'
+            )
+            ->get();
+        
+        return view('pages.Profesional.DataKeuangan.no_project_access', [
+            'activeProyek' => $activeProyek,
+            'allProyek' => $allProyek,
+            'titleSidebar' => 'Akses Keuangan Proyek'
+        ]);
+    }
+
+
+    public function setActiveProject(Request $request)
+    {
+        try {
+            $proyekId = $request->input('proyek_id');
+            $profesionalId = $this->getProfesionalId();
+            
+            if ($profesionalId instanceof \Illuminate\Http\JsonResponse) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data profesional tidak ditemukan'
+                ], 404);
+            }
+
+            // Cek keterlibatan profesional dalam proyek
+            $involvement = DB::table('m_proyek')
+                ->leftJoin('t_project_leader', function($join) use ($profesionalId) {
+                    $join->on('m_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+                        ->where('t_project_leader.leader_type', 'Profesional')
+                        ->where('t_project_leader.leader_id', $profesionalId);
+                })
+                ->leftJoin('t_project_member_profesional', function($join) use ($profesionalId) {
+                    $join->on('m_proyek.proyek_id', '=', 't_project_member_profesional.proyek_id')
+                        ->where('t_project_member_profesional.profesional_id', $profesionalId)
+                        ->whereNull('t_project_member_profesional.deleted_at');
+                })
+                ->where('m_proyek.proyek_id', $proyekId)
+                ->whereNull('m_proyek.deleted_at')
+                ->select(
+                    'm_proyek.proyek_id',
+                    'm_proyek.nama_proyek',
+                    't_project_leader.leader_id as leader_id',
+                    't_project_member_profesional.profesional_id as member_id'
+                )
+                ->first();
+
+            if (!$involvement || (!$involvement->leader_id && !$involvement->member_id)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak terlibat dalam proyek ini'
+                ], 403);
+            }
+
+            // Set session aktif proyek
+            session(['active_proyek_id' => $proyekId]);
+            
+            $isProjectLeader = !is_null($involvement->leader_id);
+            
+            Log::info('setActiveProject result', [
+                'proyek_id' => $proyekId,
+                'profesional_id' => $profesionalId,
+                'is_project_leader' => $isProjectLeader,
+                'leader_id' => $involvement->leader_id,
+                'member_id' => $involvement->member_id
+            ]);
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Proyek aktif berhasil diubah',
+                'proyek_id' => $proyekId,
+                'is_project_leader' => $isProjectLeader,
+                'debug_info' => [
+                    'leader_id' => $involvement->leader_id,
+                    'member_id' => $involvement->member_id
+                ]
+            ]);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage()
             ], 500);
         }
     }

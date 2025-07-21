@@ -23,6 +23,9 @@ return new class extends Migration
             $table->string('telepon_mahasiswa')->nullable();
             $table->string('profile_img_mahasiswa')->nullable();
             $table->string('nim_mahasiswa')->unique();
+            $table->enum('program_studi_mahasiswa', ['D4 Teknik Informatika', 'D4 Sistem Informasi Bisnis']);
+            $table->string('angkatan_mahasiswa');
+            $table->string('kelas_mahasiswa');
             $table->string('linkedin')->nullable();
             $table->string('github')->nullable();
             $table->string('doc_cv')->nullable();

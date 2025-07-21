@@ -9,8 +9,10 @@ use App\Http\Controllers\Mahasiswa\DataTimelineMahasiswaController;
 use App\Http\Controllers\Mahasiswa\DataProgresProyekMahasiswaController;
 use App\Http\Controllers\Mahasiswa\DataMahasiswaController;
 use App\Http\Controllers\Mahasiswa\DataBidangKeahlianController;
+use App\Http\Controllers\Mahasiswa\DataMyProgresProyekMahasiswaController;
 
 Route::middleware([MahasiswaMiddleware::class])->prefix('mahasiswa')->group(function () {
+    Route::post('/set-active-project', [DataProyekController::class, 'setActiveProject'])->name('mahasiswa.setActiveProject');  
     Route::prefix('dashboard')->group(function () {
         Route::get('/', [MahasiswaController::class, 'dashboard'])->name('mahasiswa.dashboard');
         Route::get('/proyek-data', [MahasiswaController::class, 'getProyekData'])->name('mahasiswa.getProyekData');
@@ -33,17 +35,25 @@ Route::middleware([MahasiswaMiddleware::class])->prefix('mahasiswa')->group(func
     Route::get('/proyek/{id}/timeline', [DataTimelineMahasiswaController::class, 'getDataTimeline'])->name('mahasiswa.dataTimeline');
     Route::get('/proyek/timeline/{id}', [DataTimelineMahasiswaController::class, 'detailDataTimeline'])->name('mahasiswa.detailDataTimeline');
 
-    Route::prefix('progres-proyek')->group(function () {
-        Route::get('/{id}/team-members', [DataProgresProyekMahasiswaController::class, 'getTeamMembers'])->name('mahasiswa.getTeamMembers');
-        Route::get('/{id}/get', [DataProgresProyekMahasiswaController::class, 'getProgresByProyek'])->name('mahasiswa.getProgresByProyek');
-        Route::get('/{id}/detail', [DataProgresProyekMahasiswaController::class, 'getProgresDetail'])->name('mahasiswa.getProgresDetail');
-        Route::put('/{id}/update', [DataProgresProyekMahasiswaController::class, 'updateProgresProyek'])->name('mahasiswa.updateProgresProyek');
-        Route::delete('/{id}/delete', [DataProgresProyekMahasiswaController::class, 'deleteProgresProyek'])->name('mahasiswa.deleteDataProgres');
-        //My Progres
-        Route::get('/{id}/current-user-info', [DataProgresProyekMahasiswaController::class, 'getCurrentUserInfo'])->name('mahasiswa.proyek.current-user-info');//for auto assigned
-        Route::get('/{id}/my-progres/get', [DataProgresProyekMahasiswaController::class, 'getMyProgresByProyek'])->name('mahasiswa.getMyProgresByProyek');
-        Route::post('/my-progres/store', [DataProgresProyekMahasiswaController::class, 'storeMyProgres'])->name('mahasiswa.storeMyProgres');
 
+    // Data Progres Proyek
+    Route::prefix('proyek')->group(function (){
+        Route::get('/{id}/progres-proyek', [DataProgresProyekMahasiswaController::class, 'getProgresByProyek'])->name('mahasiswa.getProgresByProyek');
+        Route::get('/{id}/team-members', [DataProgresProyekMahasiswaController::class, 'getTeamMembers'])->name('mahasiswa.getTeamMembers');
+        Route::get('/progres-proyek/{id}/', [DataProgresProyekMahasiswaController::class, 'getProgresDetail'])->name('mahasiswa.getProgresDetail');
+        Route::post('/progres-proyek/store', [DataProgresProyekMahasiswaController::class, 'storeProgresProyek'])->name('mahasiswa.storeProgres');
+        Route::put('/progres-proyek/{id}/update', [DataProgresProyekMahasiswaController::class, 'updateProgresProyek'])->name('mahasiswa.updateProgres');
+        Route::put('/progres-proyek/{id}/with-sub-progres', [DataProgresProyekMahasiswaController::class, 'updateWithSubProgres'])->name('mahasiswa.updateProgresWithSubProgres');
+        Route::delete('/progres-proyek/delete/{id}', [DataProgresProyekMahasiswaController::class, 'deleteDataProgresProyek'])->name('mahasiswa.deleteDataProgres');
+        Route::get('/progres-proyek/{id}/sub-progres', [DataProgresProyekMahasiswaController::class, 'getSubProgres'])->name('mahasiswa.getSubProgres');
+
+        Route::get('/{id}/my-progres-proyek', [DataMyProgresProyekMahasiswaController::class, 'getMyProgresProyek'])->name('mahasiswa.getMyProgres');
+        Route::get('/my-progres-proyek/{id}', [DataMyProgresProyekMahasiswaController::class, 'getMyProgresDetail'])->name('mahasiswa.getMyProgresDetail');
+        Route::post('/my-progres-proyek/store', [DataMyProgresProyekMahasiswaController::class, 'storeMyProgres'])->name('mahasiswa.storeMyProgres');
+        Route::put('/my-progres-proyek/{id}/update', [DataMyProgresProyekMahasiswaController::class, 'updateMyProgresProyek'])->name('mahasiswa.updateMyProgres');
+        Route::put('/my-progres-proyek/{id}/with-sub-progres', [DataMyProgresProyekMahasiswaController::class, 'updateMyProgresWithSubProgres'])->name('mahasiswa.updateMyProgresWithSubProgres');
+        Route::delete('/my-progres-proyek/delete/{id}', [DataMyProgresProyekMahasiswaController::class, 'deleteMyProgres'])->name('mahasiswa.deleteMyProgres');
+        Route::get('/my-progres-proyek/{id}/sub-progres', [DataMyProgresProyekMahasiswaController::class, 'getMySubProgres'])->name('mahasiswa.getMySubProgres');
     });
 
     Route::prefix('profil')->group(function () {

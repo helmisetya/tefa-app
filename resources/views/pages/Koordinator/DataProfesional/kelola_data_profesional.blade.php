@@ -23,9 +23,6 @@
                 </ol>
             </nav>
         </div>
-        <div class="section-current-profesional" style="font-size: 14px;">
-            @include('pages.Koordinator.DataProfesional.current_profesional')
-        </div>
         <div class="section-table-profesional" style="font-size: 14px;">
             @include('pages.Koordinator.DataProfesional.table_profesional')
         </div>

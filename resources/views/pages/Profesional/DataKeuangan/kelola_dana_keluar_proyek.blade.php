@@ -14,19 +14,16 @@
             <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item">
                         <a href="">
-                            <i class="fas fa-project-diagram me-1"></i>
                             Keuangan Proyek
                         </a>
                     </li>
                     <li class="breadcrumb-item">
                         <a href="{{route('profesional.dataKeluarKeuanganProyek')}}">
-                            <i class="fas fa-project-diagram me-1"></i>
                             Dana Pengeluaran Proyek
                         </a>
                     </li>
                     <li class="breadcrumb-item active" aria-current="page">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Detail Dana Pengeluaran Proyek
+                        Detail Dana Pengeluaran Proyek
                     </li>
                 </ol>
             </nav>

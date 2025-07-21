@@ -10,49 +10,49 @@ use Illuminate\Support\Facades\Response;
 
 class DataDokumenPenunjangController extends Controller{
 
-    public function index($id, Request $request)
-    {
-        $proyek = DB::table('m_proyek')
-            ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
-            ->join('m_jenis_proyek', 'm_proyek.jenis_proyek_id', '=', 'm_jenis_proyek.jenis_proyek_id')
-            ->where('m_proyek.proyek_id', $id)
-            ->select(
-                'm_proyek.*',
-                'd_mitra_proyek.nama_mitra',
-                'm_jenis_proyek.nama_jenis_proyek'
-            )
-            ->first();
+    // public function index($id, Request $request)
+    // {
+    //     $proyek = DB::table('m_proyek')
+    //         ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
+    //         ->join('m_jenis_proyek', 'm_proyek.jenis_proyek_id', '=', 'm_jenis_proyek.jenis_proyek_id')
+    //         ->where('m_proyek.proyek_id', $id)
+    //         ->select(
+    //             'm_proyek.*',
+    //             'd_mitra_proyek.nama_mitra',
+    //             'm_jenis_proyek.nama_jenis_proyek'
+    //         )
+    //         ->first();
 
-        if (!$proyek) {
-            return redirect()->route('koordinator.dataProyek')->with('error', 'Data proyek tidak ditemukan.');
-        }
+    //     if (!$proyek) {
+    //         return redirect()->route('koordinator.dataProyek')->with('error', 'Data proyek tidak ditemukan.');
+    //     }
 
-        $search = $request->input('searchDokumenPenunjang');
-        $query = DB::table('m_dokumen_penunjang_proyek as dp')
-            ->join('m_jenis_dokumen_penunjang as jdp', 'dp.jenis_dokumen_penunjang_id', '=', 'jdp.jenis_dokumen_penunjang_id')
-            ->where('dp.proyek_id', $id)
-            ->whereNull('dp.deleted_at');
+    //     $search = $request->input('searchDokumenPenunjang');
+    //     $query = DB::table('m_dokumen_penunjang_proyek as dp')
+    //         ->join('m_jenis_dokumen_penunjang as jdp', 'dp.jenis_dokumen_penunjang_id', '=', 'jdp.jenis_dokumen_penunjang_id')
+    //         ->where('dp.proyek_id', $id)
+    //         ->whereNull('dp.deleted_at');
         
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('dp.nama_dokumen_penunjang', 'like', "%{$search}%")
-                  ->orWhere('jdp.nama_jenis_dokumen_penunjang', 'like', "%{$search}%");
-            });
-        }
+    //     if ($search) {
+    //         $query->where(function($q) use ($search) {
+    //             $q->where('dp.nama_dokumen_penunjang', 'like', "%{$search}%")
+    //               ->orWhere('jdp.nama_jenis_dokumen_penunjang', 'like', "%{$search}%");
+    //         });
+    //     }
 
-        $perPage = $request->input('per_page', 3);
-        $dokumenPenunjang = $query->orderBy('dp.created_at', 'desc')
-            ->select(
-                'dp.dokumen_penunjang_proyek_id',
-                'dp.nama_dokumen_penunjang',
-                'jdp.nama_jenis_dokumen_penunjang as jenis_dokumen',
-                'dp.file_dokumen_penunjang as file_path',
-                'dp.created_at'
-            )
-            ->paginate($perPage);
+    //     $perPage = $request->input('per_page', 3);
+    //     $dokumenPenunjang = $query->orderBy('dp.created_at', 'desc')
+    //         ->select(
+    //             'dp.dokumen_penunjang_proyek_id',
+    //             'dp.nama_dokumen_penunjang',
+    //             'jdp.nama_jenis_dokumen_penunjang as jenis_dokumen',
+    //             'dp.file_dokumen_penunjang as file_path',
+    //             'dp.created_at'
+    //         )
+    //         ->paginate($perPage);
 
-        return view('pages.Koordinator.DataProyek.data_dokumen_penunjang', compact('proyek', 'dokumenPenunjang', 'search'));
-    }
+    //     return view('pages.Koordinator.DataProyek.data_dokumen_penunjang', compact('proyek', 'dokumenPenunjang', 'search'));
+    // }
 
     public function addDokumenPenunjang(Request $request)
     {
@@ -73,7 +73,6 @@ class DataDokumenPenunjangController extends Controller{
                 ], 422);
             }
 
-            // Generate UUID for primary key
             $dokumenPenunjangId = Str::uuid()->toString();
 
             // Handle file upload

@@ -20,7 +20,12 @@ return new class extends Migration
             $table->enum('status_proyek', ['Initiation', 'In Progress', 'Done']);
             $table->date('tanggal_mulai');
             $table->date('tanggal_selesai');
-            $table->integer('dana_pendanaan');
+            $table->double('dana_pendanaan');
+            $table->double('honorarium_dosen')->nullable();
+            $table->double('honorarium_mahasiswa')->nullable();
+            $table->double('honorarium_profesional')->nullable();
+            $table->string('link_github')->nullable();
+            $table->string('link_drive')->nullable();
             $table->dateTime('created_at')->nullable();
             $table->string('created_by', 36)->nullable();
             $table->dateTime('updated_at')->nullable();

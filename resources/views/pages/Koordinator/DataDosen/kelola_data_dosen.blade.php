@@ -23,9 +23,6 @@
                 </ol>
             </nav>
         </div>
-        <div class="section-current-dosen">
-            @include('pages.Koordinator.DataDosen.current_dosen')
-        </div>
         <div class="section-table-dosen">
             @include('pages.Koordinator.DataDosen.table_dosen')
         </div>

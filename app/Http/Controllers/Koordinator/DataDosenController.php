@@ -27,107 +27,9 @@ class DataDosenController extends Controller{
         }
 
         $dosen = $query->orderBy('user.created_at', 'desc')->paginate(10); 
-
-        // 2. Query untuk partisipasi dosen
-        $searchPartisipasi = $request->input('search_partisipasi');
-
-        // Query untuk mendapatkan dosen yang berperan sebagai project leader
-        $dosenLeaderQuery = DB::table('d_dosen as dosen')
-            ->join('d_user as user', 'dosen.user_id', '=', 'user.user_id')
-            ->join('t_project_leader as leader', 'dosen.dosen_id', '=', 'leader.leader_id')
-            ->join('m_proyek as proyek', 'leader.proyek_id', '=', 'proyek.proyek_id')
-            ->select(
-                'dosen.dosen_id',
-                'dosen.nama_dosen',
-                'dosen.nidn_dosen',
-                'user.email',
-                'proyek.proyek_id',
-                'proyek.nama_proyek',
-                'proyek.status_proyek',
-                DB::raw("'Project Leader' as role_type"),
-                'proyek.tanggal_mulai',
-                'proyek.tanggal_selesai'
-            )
-            ->where('leader.leader_type', 'Dosen')
-            ->where('proyek.status_proyek', 'In Progress')
-            ->whereNull('dosen.deleted_at')
-            ->whereNull('leader.deleted_at')
-            ->whereNull('proyek.deleted_at');
-
-        // Searching Partisipasi Dosen 
-        if ($searchPartisipasi) {
-            $dosenLeaderQuery->where(function($q) use ($searchPartisipasi) {
-                $q->where('dosen.nama_dosen', 'like', "%$searchPartisipasi%")
-                ->orWhere('dosen.nidn_dosen', 'like', "%$searchPartisipasi%")
-                ->orWhere('user.email', 'like', "%$searchPartisipasi%")
-                ->orWhere('proyek.nama_proyek', 'like', "%$searchPartisipasi%");
-            });
-        }
-
-        // Query untuk mendapatkan dosen yang berperan sebagai project member
-        $dosenMemberQuery = DB::table('d_dosen as dosen')
-            ->join('d_user as user', 'dosen.user_id', '=', 'user.user_id')
-            ->join('t_project_member_dosen as member', 'dosen.dosen_id', '=', 'member.dosen_id')
-            ->join('m_proyek as proyek', 'member.proyek_id', '=', 'proyek.proyek_id')
-            ->select(
-                'dosen.dosen_id',
-                'dosen.nama_dosen',
-                'dosen.nidn_dosen',
-                'user.email',
-                'proyek.proyek_id',
-                'proyek.nama_proyek',
-                'proyek.status_proyek',
-                DB::raw("'Anggota' as role_type"),
-                'proyek.tanggal_mulai',
-                'proyek.tanggal_selesai'
-            )
-            ->where('proyek.status_proyek', 'In Progress')
-            ->whereNull('dosen.deleted_at')
-            ->whereNull('member.deleted_at')
-            ->whereNull('proyek.deleted_at');
-
-        // Searching Partisipasi Dosen
-        if ($searchPartisipasi) {
-            $dosenMemberQuery->where(function($q) use ($searchPartisipasi) {
-                $q->where('dosen.nama_dosen', 'like', "%$searchPartisipasi%")
-                ->orWhere('dosen.nidn_dosen', 'like', "%$searchPartisipasi%")
-                ->orWhere('user.email', 'like', "%$searchPartisipasi%")
-                ->orWhere('proyek.nama_proyek', 'like', "%$searchPartisipasi%");
-            });
-        }
-
-        // Collect data dosen yang berperan sebagai leader dan member
-        $leaderResults = $dosenLeaderQuery->get();
-        $memberResults = $dosenMemberQuery->get();
-        
-        // Gabungin data dosen leader dan member
-        $allResults = $leaderResults->concat($memberResults)
-            ->sortBy('nama_dosen')
-            ->sortByDesc('role_type'); // Project Leader dulu, baru Anggota
-
-        // Manual pagination untuk collection
-        $perPage = 5;
-        $currentPage = request()->get('partisipasi_page', 1);
-        $offset = ($currentPage - 1) * $perPage;
-        
-        $paginatedResults = $allResults->slice($offset, $perPage)->values();
-        
-        // Buat custom pagination
-        $partisipasiDosen = new \Illuminate\Pagination\LengthAwarePaginator(
-            $paginatedResults,
-            $allResults->count(),
-            $perPage,
-            $currentPage,
-            [
-                'path' => request()->url(),
-                'pageName' => 'partisipasi_page',
-            ]
-        );
-        return view('pages.Koordinator.DataDosen.kelola_data_dosen', compact(
+        return view('pages.koordinator.dataUser.kelola_data_dosen', compact(
             'dosen', 
             'search', 
-            'partisipasiDosen', 
-            'searchPartisipasi'
         ), [
             'titleSidebar' => 'Data Dosen'
         ]);
@@ -142,7 +44,7 @@ class DataDosenController extends Controller{
             ->first();
             
         if (!$dosen) {
-            return redirect()->route('koordinator.dataDosen')->with('error', 'Data dosen tidak ditemukan.');
+            return redirect()->route('koordinator.dataUser')->with('error', 'Data dosen tidak ditemukan.');
         }
 
         // Get riwayat proyek dengan pagination menggunakan UNION
@@ -296,19 +198,19 @@ class DataDosenController extends Controller{
                     
                     DB::table('d_dosen')->insert($dosenData);
                     DB::commit();
-                    return redirect()->route('koordinator.dataDosen')->with('success', 'Data dosen berhasil ditambahkan.');
+                    return redirect()->route('koordinator.dataUser')->with('success', 'Data dosen berhasil ditambahkan.');
                 } catch (\Exception $e) {
                     DB::rollBack();
                     \Log::error('Error adding dosen data', [
                         'error' => $e->getMessage(),
                         'trace' => $e->getTraceAsString()
                     ]);
-                    return redirect()->route('koordinator.dataDosen')->with('error', 'Gagal menambahkan data: ' . $e->getMessage());
+                    return redirect()->route('koordinator.dataUser')->with('error', 'Gagal menambahkan data: ' . $e->getMessage());
                 }
             } else {
                 $dosenData = json_decode($request->input('dosen_data'), true);
                 if (empty($dosenData)) {
-                    return redirect()->route('koordinator.dataDosen')->with('error', 'Tidak ada data dosen untuk ditambahkan.');
+                    return redirect()->route('koordinator.dataUser')->with('error', 'Tidak ada data dosen untuk ditambahkan.');
                 }
                 
                 DB::beginTransaction();
@@ -421,11 +323,11 @@ class DataDosenController extends Controller{
                     
                     if (count($errors) > 0) {
                         $errorMessage = implode('<br>', $errors);
-                        return redirect()->route('koordinator.dataDosen')
+                        return redirect()->route('koordinator.dataUser')
                             ->with('warning', "$insertedCount data dosen berhasil ditambahkan.<br>Beberapa error terjadi:<br>$errorMessage");
                     }
                     
-                    return redirect()->route('koordinator.dataDosen')
+                    return redirect()->route('koordinator.dataUser')
                         ->with('success', "$insertedCount data dosen berhasil ditambahkan.");
                 } catch (\Exception $e) {
                     DB::rollBack();
@@ -433,7 +335,7 @@ class DataDosenController extends Controller{
                         'error' => $e->getMessage(),
                         'trace' => $e->getTraceAsString()
                     ]);
-                    return redirect()->route('koordinator.dataDosen')
+                    return redirect()->route('koordinator.dataUser')
                         ->with('error', 'Gagal menambahkan data dosen: ' . $e->getMessage());
                 }
             }
@@ -442,7 +344,7 @@ class DataDosenController extends Controller{
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
-            return redirect()->route('koordinator.dataDosen')
+            return redirect()->route('koordinator.dataUser')
                 ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
         }
 
@@ -511,7 +413,7 @@ class DataDosenController extends Controller{
                 ->first();
                 
             if (!$dosen) {
-                return redirect()->route('koordinator.dataDosen')
+                return redirect()->route('koordinator.dataUser')
                     ->with('error', 'Data dosen tidak ditemukan.');
             }
             
@@ -522,7 +424,7 @@ class DataDosenController extends Controller{
             // Buat aturan validasi custom
             $rules = [
                 'nama_dosen' => 'required|string|max:255',
-                'nidn_dosen' => 'required|string|max:10|regex:/^\d{10}$/',
+                'nidn_dosen' => 'required|regex:/^[0-9]{10,18}$/',
                 'email_dosen' => 'required|email',
                 'status_akun_dosen' => 'required|in:Active,Rejected,Pending,Disabled', 
                 'profile_img_dosen' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', 
@@ -542,8 +444,8 @@ class DataDosenController extends Controller{
             
             // Custom pesan error
             $messages = [
-                'nidn_dosen.regex' => 'NIDN harus berupa angka dan tepat 10 digit.',
-                'nidn_dosen.max' => 'NIDN maksimal 10 digit.',
+                'nidn_dosen.regex' => 'NIP/NIDN harus berupa angka dengan panjang 10 hingga 18 digit.',
+                'nidn_dosen.max' => 'NIP/NIDN maksimal 18 digit.',
                 'nidn_dosen.unique' => 'NIDN sudah terdaftar dalam sistem.',
                 'email_dosen.email' => 'Format email tidak valid.',
                 'email_dosen.unique' => 'Email sudah terdaftar dalam sistem.',
@@ -739,7 +641,7 @@ class DataDosenController extends Controller{
                 ->first();
                 
             if (!$dosen) {
-                return redirect()->route('koordinator.dataDosen')
+                return redirect()->route('koordinator.dataUser')
                     ->with('error', 'Data dosen tidak ditemukan.');
             }
 
@@ -757,7 +659,7 @@ class DataDosenController extends Controller{
                     }
                 }
                 
-                return redirect()->route('koordinator.dataDosen')
+                return redirect()->route('koordinator.dataUser')
                     ->with('error', 'Tidak dapat menghapus dosen. ' . implode(' ', $errorMessages));
             }
 
@@ -791,7 +693,7 @@ class DataDosenController extends Controller{
 
                 // 6. Success message
                 $successMessage = "Data dosen {$dosen->nama_dosen} berhasil dihapus";
-                return redirect()->route('koordinator.dataDosen')
+                return redirect()->route('koordinator.dataUser')
                     ->with('success', $successMessage);
 
             } catch (\Exception $e) {
@@ -800,7 +702,7 @@ class DataDosenController extends Controller{
                     'dosen_id' => $id,
                     'error' => $e->getMessage()
                 ]);
-                return redirect()->route('koordinator.dataDosen')
+                return redirect()->route('koordinator.dataUser')
                     ->with('error', 'Gagal menghapus data: ' . $e->getMessage());
             }
             
@@ -808,7 +710,7 @@ class DataDosenController extends Controller{
             \Log::error('Exception in deleteDataDosen', [
                 'message' => $e->getMessage()
             ]);
-            return redirect()->route('koordinator.dataDosen')
+            return redirect()->route('koordinator.dataUser')
                 ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
         }
     }

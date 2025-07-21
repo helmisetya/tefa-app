@@ -16,13 +16,11 @@
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item">
-                        <a href="{{ route('koordinator.dataMahasiswa') }}">
-                            <i class="fas fa-project-diagram me-1"></i>
-                            Data Mahasiswa
+                        <a href="{{ route('koordinator.dataUser', ['filter_type' => 'mahasiswa']) }}">
+                            Data User
                         </a>
                     </li>
                     <li class="breadcrumb-item active" aria-current="page">
-                        <i class="fas fa-info-circle me-1"></i>
                         Detail Data Mahasiswa
                     </li>
                 </ol>

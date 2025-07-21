@@ -255,8 +255,41 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        if (typeof jQuery !== 'undefined') {
+// Fixed script untuk modal anggota proyek
+// Ganti script yang ada di modal_anggota_proyek.blade.php dengan ini
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Modal anggota script loaded');
+    
+    // Function to initialize all modal events
+    function initializeModalEvents() {
+        console.log('Initializing modal events...');
+        
+        // Check if jQuery is available
+        if (typeof jQuery === 'undefined') {
+            console.error('jQuery tidak ditemukan! Select2 membutuhkan jQuery.');
+            return;
+        }
+
+        // Initialize Select2 untuk semua modal
+        initializeSelect2();
+        
+        // Initialize Project Leader functionality
+        initializeProjectLeader();
+        
+        // Initialize Dosen functionality
+        initializeDosenModal();
+        
+        // Initialize Profesional functionality  
+        initializeProfesionalModal();
+        
+        // Initialize Mahasiswa functionality
+        initializeMahasiswaModal();
+    }
+
+    function initializeSelect2() {
+        // Project Leader Modal Select2
+        if ($('#namaPL').length) {
             $('#namaPL').select2({
                 theme: 'bootstrap-5',
                 dropdownParent: $('#addLeaderModal'),
@@ -264,7 +297,10 @@
                 allowClear: true,
                 width: '100%'
             });
-            
+        }
+        
+        // Dosen Modal Select2
+        if ($('#dosen_select').length) {
             $('#dosen_select').select2({
                 theme: 'bootstrap-5',
                 dropdownParent: $('#addDosenModal'),
@@ -272,162 +308,21 @@
                 allowClear: true,
                 width: '100%'
             });
-            
-            window.tampilkanNamaPL = function() {
-                const jenisPL = document.getElementById('jenisPL').value;
-                const namaPLDropdown = $('#namaPL');
-                
-                namaPLDropdown.empty().append('<option value="">-- Pilih Nama --</option>');
-                
-                if (jenisPL === 'Dosen') {
-                    @foreach($dataDosen as $dosen)
-                    namaPLDropdown.append(new Option("{{ $dosen->nama_dosen }}", "{{ $dosen->dosen_id }}"));
-                    @endforeach
-                } else if (jenisPL === 'Profesional') {
-                    @foreach($dataProfesional as $profesional)
-                    namaPLDropdown.append(new Option("{{ $profesional->nama_profesional }}", "{{ $profesional->profesional_id }}"));
-                    @endforeach
-                }
-                
-                namaPLDropdown.trigger('change');
-            };
-            
-            // Event handler untuk modal Project Leader
-            $('#addLeaderModal').on('shown.bs.modal', function() {
-                $('#namaPL').select2({
-                    theme: 'bootstrap-5',
-                    dropdownParent: $('#addLeaderModal'),
-                    placeholder: '-- Pilih Nama --',
-                    allowClear: true,
-                    width: '100%'
-                });
+        }
+        
+        // Profesional Modal Select2
+        if ($('#profesional_select').length) {
+            $('#profesional_select').select2({
+                theme: 'bootstrap-5',
+                dropdownParent: $('#addProfesionalModal'),
+                placeholder: '-- Pilih Profesional --',
+                allowClear: true,
+                width: '100%'
             });
-            
-            // Set nilai yang sudah ada untuk Project Leader
-            const existingLeaderType = "{{ $projectLeader->leader_type ?? '' }}";
-            const existingLeaderId = "{{ $projectLeader->leader_id ?? '' }}";
-            
-            if (existingLeaderType) {
-                document.getElementById('jenisPL').value = existingLeaderType;
-                tampilkanNamaPL(); 
-
-                if (existingLeaderId) {
-                    setTimeout(() => {
-                        $('#namaPL').val(existingLeaderId).trigger('change');
-                    }, 100);
-                }
-            }
-            
-            // Validasi form Project Leader
-            document.getElementById('formLeader').addEventListener('submit', function(event) {
-                const jenisPL = document.getElementById('jenisPL').value;
-                const namaPL = $('#namaPL').val();
-                
-                if (!jenisPL || !namaPL) {
-                    event.preventDefault();
-                    alert('Mohon lengkapi semua field!');
-                }
-            });
-            
-            // === TAMBAHAN KODE UNTUK MULTIPLE DOSEN SELECTION ===
-            
-            // Array untuk menyimpan dosen yang dipilih
-            var selectedDosen = [];
-            
-            // Fungsi untuk memeriksa apakah dosen sudah dipilih
-            function isDosenSelected(dosenId) {
-                return selectedDosen.some(function(dosen) {
-                    return dosen.id === dosenId;
-                });
-            }
-            
-            // Fungsi untuk memperbarui tabel dan hidden input
-            function updateSelectedDosenTable() {
-                var tbody = $('#selectedDosenTable tbody');
-                
-                // Hapus semua row kecuali row kosong
-                tbody.find('tr:not(#emptyRow)').remove();
-                
-                if (selectedDosen.length === 0) {
-                    $('#emptyRow').show();
-                } else {
-                    $('#emptyRow').hide();
-                    
-                    selectedDosen.forEach(function(dosen, index) {
-                        tbody.append(`
-                            <tr>
-                                <td>${dosen.nama}</td>
-                                <td>${dosen.nidn || '-'}</td>
-                                <td class="text-center">
-                                    <button type="button" class="btn-remove-dosen btn btn-sm btn-danger" data-index="${index}">
-                                        Hapus
-                                    </button>
-                                </td>
-                            </tr>
-                        `);
-                    });
-                }
-                
-                // Update hidden input dengan data dosen yang dipilih
-                $('#selectedDosenInput').val(JSON.stringify(selectedDosen.map(d => d.id)));
-                
-                // Set dosen_id dengan ID terakhir yang dipilih untuk kompatibilitas
-                if (selectedDosen.length > 0) {
-                    $('#dosen_id').val(selectedDosen[selectedDosen.length - 1].id);
-                } else {
-                    $('#dosen_id').val('');
-                }
-            }
-            
-            // Event click untuk tombol "Tambahkan ke Daftar"
-            $('#btnAddToList').on('click', function() {
-                var select = $('#dosen_select');
-                var dosenId = select.val();
-                
-                if (!dosenId) {
-                    alert('Silakan pilih dosen terlebih dahulu!');
-                    return;
-                }
-                
-                if (isDosenSelected(dosenId)) {
-                    alert('Dosen ini sudah ditambahkan ke daftar!');
-                    return;
-                }
-                
-                var option = select.find('option:selected');
-                var dosenData = {
-                    id: dosenId,
-                    nama: option.data('nama'),
-                    nidn: option.data('nidn')
-                };
-                
-                selectedDosen.push(dosenData);
-                updateSelectedDosenTable();
-                
-                // Reset select
-                select.val('').trigger('change');
-            });
-            
-            // Event click untuk tombol hapus dosen dari daftar
-            $(document).on('click', '.btn-remove-dosen', function() {
-                var index = $(this).data('index');
-                selectedDosen.splice(index, 1);
-                updateSelectedDosenTable();
-            });
-            
-            // Event submit form
-            $('#formAddDosen').on('submit', function(e) {
-                if (selectedDosen.length === 0) {
-                    e.preventDefault();
-                    alert('Silakan pilih minimal satu dosen!');
-                    return false;
-                }
-            });
-            
-            // Inisialisasi tabel
-            updateSelectedDosenTable();
-
-            // Mahasiswa selection with search feature
+        }
+        
+        // Mahasiswa Modal Select2
+        if ($('#mahasiswa_select').length) {
             $('#mahasiswa_select').select2({
                 theme: 'bootstrap-5',
                 dropdownParent: $('#addMahasiswaModal'),
@@ -435,214 +330,438 @@
                 allowClear: true,
                 width: '100%'
             });
+        }
+    }
+
+    function initializeProjectLeader() {
+        // Project Leader functionality
+        window.tampilkanNamaPL = function() {
+            const jenisPL = document.getElementById('jenisPL').value;
+            const namaPLDropdown = $('#namaPL');
             
-            // === KODE UNTUK MULTIPLE MAHASISWA SELECTION ===
+            namaPLDropdown.empty().append('<option value="">-- Pilih Nama --</option>');
             
-            // Array untuk menyimpan mahasiswa yang dipilih
-            var selectedMahasiswa = [];
-            
-            // Fungsi untuk memeriksa apakah mahasiswa sudah dipilih
-            function isMahasiswaSelected(mahasiswaId) {
-                return selectedMahasiswa.some(function(mahasiswa) {
-                    return mahasiswa.id === mahasiswaId;
-                });
+            if (jenisPL === 'Dosen') {
+                // Options akan diisi dari PHP
+                @if(isset($dataDosen))
+                @foreach($dataDosen as $dosen)
+                namaPLDropdown.append(new Option("{{ $dosen->nama_dosen }}", "{{ $dosen->dosen_id }}"));
+                @endforeach
+                @endif
+            } else if (jenisPL === 'Profesional') {
+                @if(isset($dataProfesional))
+                @foreach($dataProfesional as $profesional)
+                namaPLDropdown.append(new Option("{{ $profesional->nama_profesional }}", "{{ $profesional->profesional_id }}"));
+                @endforeach
+                @endif
             }
             
-            // Fungsi untuk memperbarui tabel dan hidden input
-            function updateSelectedMahasiswaTable() {
-                var tbody = $('#selectedMahasiswaTable tbody');
-                
-                // Hapus semua row kecuali row kosong
-                tbody.find('tr:not(#emptyMahasiswaRow)').remove();
-                
-                if (selectedMahasiswa.length === 0) {
-                    $('#emptyMahasiswaRow').show();
-                } else {
-                    $('#emptyMahasiswaRow').hide();
-                    
-                    selectedMahasiswa.forEach(function(mahasiswa, index) {
-                        tbody.append(`
-                            <tr>
-                                <td>${mahasiswa.nama}</td>
-                                <td>${mahasiswa.nim || '-'}</td>
-                                <td class="text-center">
-                                    <button type="button" class="btn-remove-mahasiswa btn btn-sm btn-danger" data-index="${index}">
-                                        Hapus
-                                    </button>
-                                </td>
-                            </tr>
-                        `);
-                    });
-                }
-                
-                // Update hidden input dengan data mahasiswa yang dipilih
-                $('#selectedMahasiswaInput').val(JSON.stringify(selectedMahasiswa.map(m => m.id)));
-                
-                // Set mahasiswa_id dengan ID terakhir yang dipilih untuk kompatibilitas
-                if (selectedMahasiswa.length > 0) {
-                    $('#mahasiswa_id').val(selectedMahasiswa[selectedMahasiswa.length - 1].id);
-                } else {
-                    $('#mahasiswa_id').val('');
-                }
-            }
-            
-            // Event click untuk tombol "Tambahkan ke Daftar"
-            $('#btnAddMahasiswaToList').on('click', function() {
-                var select = $('#mahasiswa_select');
-                var mahasiswaId = select.val();
-                
-                if (!mahasiswaId) {
-                    alert('Silakan pilih mahasiswa terlebih dahulu!');
-                    return;
-                }
-                
-                if (isMahasiswaSelected(mahasiswaId)) {
-                    alert('Mahasiswa ini sudah ditambahkan ke daftar!');
-                    return;
-                }
-                
-                var option = select.find('option:selected');
-                var mahasiswaData = {
-                    id: mahasiswaId,
-                    nama: option.data('nama'),
-                    nim: option.data('nim')
-                };
-                
-                selectedMahasiswa.push(mahasiswaData);
-                updateSelectedMahasiswaTable();
-                
-                // Reset select
-                select.val('').trigger('change');
-            });
-            
-            // Event click untuk tombol hapus mahasiswa dari daftar
-            $(document).on('click', '.btn-remove-mahasiswa', function() {
-                var index = $(this).data('index');
-                selectedMahasiswa.splice(index, 1);
-                updateSelectedMahasiswaTable();
-            });
-            
-            // Event submit form
-            $('#formAddMahasiswa').on('submit', function(e) {
-                if (selectedMahasiswa.length === 0) {
-                    e.preventDefault();
-                    alert('Silakan pilih minimal satu mahasiswa!');
-                    return false;
-                }
-            });
-            
-            // Inisialisasi tabel
-            updateSelectedMahasiswaTable();
-            
-             // Profesional selection with search feature
-             $('#profesional_select').select2({
+            namaPLDropdown.trigger('change');
+        };
+
+        // Event handler untuk modal Project Leader - menggunakan event delegation
+        $(document).off('shown.bs.modal', '#addLeaderModal').on('shown.bs.modal', '#addLeaderModal', function() {
+            $('#namaPL').select2({
                 theme: 'bootstrap-5',
-                dropdownParent: $('#addProfesionalModal'),
-                placeholder: '-- Pilih Profesional --',
+                dropdownParent: $('#addLeaderModal'),
+                placeholder: '-- Pilih Nama --',
                 allowClear: true,
                 width: '100%'
             });
+        });
+
+        // Set nilai yang sudah ada untuk Project Leader
+        @if(isset($projectLeader))
+        const existingLeaderType = "{{ $projectLeader->leader_type ?? '' }}";
+        const existingLeaderId = "{{ $projectLeader->leader_id ?? '' }}";
+        
+        if (existingLeaderType) {
+            document.getElementById('jenisPL').value = existingLeaderType;
+            if (typeof window.tampilkanNamaPL === 'function') {
+                window.tampilkanNamaPL();
+            }
+
+            if (existingLeaderId) {
+                setTimeout(() => {
+                    $('#namaPL').val(existingLeaderId).trigger('change');
+                }, 100);
+            }
+        }
+        @endif
+
+        // Validasi form Project Leader
+        $(document).off('submit', '#formLeader').on('submit', '#formLeader', function(event) {
+            const jenisPL = document.getElementById('jenisPL').value;
+            const namaPL = $('#namaPL').val();
             
-            // === KODE UNTUK MULTIPLE PROFESIONAL SELECTION ===
+            if (!jenisPL || !namaPL) {
+                event.preventDefault();
+                alert('Mohon lengkapi semua field!');
+            }
+        });
+    }
+
+    function initializeDosenModal() {
+        // Array untuk menyimpan dosen yang dipilih
+        if (!window.selectedDosen) {
+            window.selectedDosen = [];
+        }
+        
+        // Fungsi untuk memeriksa apakah dosen sudah dipilih
+        function isDosenSelected(dosenId) {
+            return window.selectedDosen.some(function(dosen) {
+                return dosen.id === dosenId;
+            });
+        }
+        
+        // Fungsi untuk memperbarui tabel dan hidden input
+        function updateSelectedDosenTable() {
+            var tbody = $('#selectedDosenTable tbody');
             
-            // Array untuk menyimpan profesional yang dipilih
-            var selectedProfesional = [];
+            // Hapus semua row kecuali row kosong
+            tbody.find('tr:not(#emptyRow)').remove();
             
-            // Fungsi untuk memeriksa apakah profesional sudah dipilih
-            function isProfesionalSelected(profesionalId) {
-                return selectedProfesional.some(function(profesional) {
-                    return profesional.id === profesionalId;
+            if (window.selectedDosen.length === 0) {
+                $('#emptyRow').show();
+            } else {
+                $('#emptyRow').hide();
+                
+                window.selectedDosen.forEach(function(dosen, index) {
+                    tbody.append(`
+                        <tr>
+                            <td>${dosen.nama}</td>
+                            <td>${dosen.nidn || '-'}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn-remove-dosen btn btn-sm btn-danger" data-index="${index}">
+                                    Hapus
+                                </button>
+                            </td>
+                        </tr>
+                    `);
                 });
             }
             
-            // Fungsi untuk memperbarui tabel dan hidden input
-            function updateSelectedProfesionalTable() {
-                var tbody = $('#selectedProfesionalTable tbody');
-                
-                // Hapus semua row kecuali row kosong
-                tbody.find('tr:not(#emptyProfesionalRow)').remove();
-                
-                if (selectedProfesional.length === 0) {
-                    $('#emptyProfesionalRow').show();
-                } else {
-                    $('#emptyProfesionalRow').hide();
-                    
-                    selectedProfesional.forEach(function(profesional, index) {
-                        tbody.append(`
-                            <tr>
-                                <td>${profesional.nama}</td>
-                                <td>${profesional.email || '-'}</td>
-                                <td class="text-center">
-                                    <button type="button" class="btn-remove-profesional btn btn-sm btn-danger" data-index="${index}">
-                                        Hapus
-                                    </button>
-                                </td>
-                            </tr>
-                        `);
-                    });
-                }
-                
-                // Update hidden input dengan data profesional yang dipilih
-                $('#selectedProfesionalInput').val(JSON.stringify(selectedProfesional.map(p => p.id)));
-                
-                // Set profesional_id dengan ID terakhir yang dipilih untuk kompatibilitas
-                if (selectedProfesional.length > 0) {
-                    $('#profesional_id').val(selectedProfesional[selectedProfesional.length - 1].id);
-                } else {
-                    $('#profesional_id').val('');
-                }
+            // Update hidden input dengan data dosen yang dipilih
+            $('#selectedDosenInput').val(JSON.stringify(window.selectedDosen.map(d => d.id)));
+            
+            // Set dosen_id dengan ID terakhir yang dipilih untuk kompatibilitas
+            if (window.selectedDosen.length > 0) {
+                $('#dosen_id').val(window.selectedDosen[window.selectedDosen.length - 1].id);
+            } else {
+                $('#dosen_id').val('');
+            }
+        }
+        
+        // Event click untuk tombol "Tambahkan ke Daftar" - menggunakan event delegation
+        $(document).off('click', '#btnAddToList').on('click', '#btnAddToList', function() {
+            console.log('Button Add Dosen clicked!');
+            
+            var select = $('#dosen_select');
+            var dosenId = select.val();
+            
+            if (!dosenId) {
+                swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih Dosen',
+                    text: 'Silakan pilih dosen terlebih dahulu!'
+                });
+                return;
             }
             
-            // Event click untuk tombol "Tambahkan ke Daftar"
-            $('#btnAddProfesionalToList').on('click', function() {
-                var select = $('#profesional_select');
-                var profesionalId = select.val();
-                
-                if (!profesionalId) {
-                    alert('Silakan pilih profesional terlebih dahulu!');
-                    return;
-                }
-                
-                if (isProfesionalSelected(profesionalId)) {
-                    alert('Profesional ini sudah ditambahkan ke daftar!');
-                    return;
-                }
-                
-                var option = select.find('option:selected');
-                var profesionalData = {
-                    id: profesionalId,
-                    nama: option.data('nama'),
-                    email: option.data('email')
-                };
-                
-                selectedProfesional.push(profesionalData);
-                updateSelectedProfesionalTable();
-                
-                // Reset select
-                select.val('').trigger('change');
-            });
+            if (isDosenSelected(dosenId)) {
+                swal.fire({
+                    icon: 'warning',
+                    title: 'Dosen Sudah Ditambahkan',
+                    text: 'Dosen ini sudah ditambahkan ke daftar!'
+                });
+                return;
+            }
             
-            // Event click untuk tombol hapus profesional dari daftar
-            $(document).on('click', '.btn-remove-profesional', function() {
-                var index = $(this).data('index');
-                selectedProfesional.splice(index, 1);
-                updateSelectedProfesionalTable();
-            });
+            var option = select.find('option:selected');
+            var dosenData = {
+                id: dosenId,
+                nama: option.data('nama'),
+                nidn: option.data('nidn')
+            };
             
-            // Event submit form
-            $('#formAddProfesional').on('submit', function(e) {
-                if (selectedProfesional.length === 0) {
-                    e.preventDefault();
-                    alert('Silakan pilih minimal satu profesional!');
-                    return false;
-                }
-            });
+            window.selectedDosen.push(dosenData);
+            updateSelectedDosenTable();
             
-            // Inisialisasi tabel
+            // Reset select
+            select.val('').trigger('change');
+        });
+        
+        // Event click untuk tombol hapus dosen dari daftar
+        $(document).off('click', '.btn-remove-dosen').on('click', '.btn-remove-dosen', function() {
+            var index = $(this).data('index');
+            window.selectedDosen.splice(index, 1);
+            updateSelectedDosenTable();
+        });
+        
+        // Event submit form
+        $(document).off('submit', '#formAddDosen').on('submit', '#formAddDosen', function(e) {
+            if (window.selectedDosen.length === 0) {
+                e.preventDefault();
+                swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih Dosen',
+                    text: 'Silakan pilih minimal satu dosen!'
+                });
+                return false;
+            }
+        });
+        
+        // Reset array saat modal dibuka
+        $(document).off('shown.bs.modal', '#addDosenModal').on('shown.bs.modal', '#addDosenModal', function() {
+            window.selectedDosen = [];
+            updateSelectedDosenTable();
+        });
+        
+        // Inisialisasi tabel
+        updateSelectedDosenTable();
+    }
+
+    function initializeProfesionalModal() {
+        // Array untuk menyimpan profesional yang dipilih
+        if (!window.selectedProfesional) {
+            window.selectedProfesional = [];
+        }
+        
+        // Fungsi untuk memeriksa apakah profesional sudah dipilih
+        function isProfesionalSelected(profesionalId) {
+            return window.selectedProfesional.some(function(profesional) {
+                return profesional.id === profesionalId;
+            });
+        }
+        
+        // Fungsi untuk memperbarui tabel dan hidden input
+        function updateSelectedProfesionalTable() {
+            var tbody = $('#selectedProfesionalTable tbody');
+            
+            // Hapus semua row kecuali row kosong
+            tbody.find('tr:not(#emptyProfesionalRow)').remove();
+            
+            if (window.selectedProfesional.length === 0) {
+                $('#emptyProfesionalRow').show();
+            } else {
+                $('#emptyProfesionalRow').hide();
+                
+                window.selectedProfesional.forEach(function(profesional, index) {
+                    tbody.append(`
+                        <tr>
+                            <td>${profesional.nama}</td>
+                            <td>${profesional.email || '-'}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn-remove-profesional btn btn-sm btn-danger" data-index="${index}">
+                                    Hapus
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            }
+            
+            // Update hidden input dengan data profesional yang dipilih
+            $('#selectedProfesionalInput').val(JSON.stringify(window.selectedProfesional.map(p => p.id)));
+            
+            // Set profesional_id dengan ID terakhir yang dipilih untuk kompatibilitas
+            if (window.selectedProfesional.length > 0) {
+                $('#profesional_id').val(window.selectedProfesional[window.selectedProfesional.length - 1].id);
+            } else {
+                $('#profesional_id').val('');
+            }
+        }
+        
+        // Event click untuk tombol "Tambahkan ke Daftar" - menggunakan event delegation
+        $(document).off('click', '#btnAddProfesionalToList').on('click', '#btnAddProfesionalToList', function() {
+            console.log('Button Add Profesional clicked!');
+            
+            var select = $('#profesional_select');
+            var profesionalId = select.val();
+            
+            if (!profesionalId) {
+                alert('Silakan pilih profesional terlebih dahulu!');
+                return;
+            }
+            
+            if (isProfesionalSelected(profesionalId)) {
+                alert('Profesional ini sudah ditambahkan ke daftar!');
+                return;
+            }
+            
+            var option = select.find('option:selected');
+            var profesionalData = {
+                id: profesionalId,
+                nama: option.data('nama'),
+                email: option.data('email')
+            };
+            
+            window.selectedProfesional.push(profesionalData);
             updateSelectedProfesionalTable();
             
-        } else {
-            console.error('jQuery tidak ditemukan! Select2 membutuhkan jQuery.');
+            // Reset select
+            select.val('').trigger('change');
+        });
+        
+        // Event click untuk tombol hapus profesional dari daftar
+        $(document).off('click', '.btn-remove-profesional').on('click', '.btn-remove-profesional', function() {
+            var index = $(this).data('index');
+            window.selectedProfesional.splice(index, 1);
+            updateSelectedProfesionalTable();
+        });
+        
+        // Event submit form
+        $(document).off('submit', '#formAddProfesional').on('submit', '#formAddProfesional', function(e) {
+            if (window.selectedProfesional.length === 0) {
+                e.preventDefault();
+                swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih Profesional',
+                    text: 'Silakan pilih minimal satu profesional!'
+                });
+                return false;
+            }
+        });
+        
+        // Reset array saat modal dibuka
+        $(document).off('shown.bs.modal', '#addProfesionalModal').on('shown.bs.modal', '#addProfesionalModal', function() {
+            window.selectedProfesional = [];
+            updateSelectedProfesionalTable();
+        });
+        
+        // Inisialisasi tabel
+        updateSelectedProfesionalTable();
+    }
+
+    function initializeMahasiswaModal() {
+        // Array untuk menyimpan mahasiswa yang dipilih
+        if (!window.selectedMahasiswa) {
+            window.selectedMahasiswa = [];
         }
+        
+        // Fungsi untuk memeriksa apakah mahasiswa sudah dipilih
+        function isMahasiswaSelected(mahasiswaId) {
+            return window.selectedMahasiswa.some(function(mahasiswa) {
+                return mahasiswa.id === mahasiswaId;
+            });
+        }
+        
+        // Fungsi untuk memperbarui tabel dan hidden input
+        function updateSelectedMahasiswaTable() {
+            var tbody = $('#selectedMahasiswaTable tbody');
+            
+            // Hapus semua row kecuali row kosong
+            tbody.find('tr:not(#emptyMahasiswaRow)').remove();
+            
+            if (window.selectedMahasiswa.length === 0) {
+                $('#emptyMahasiswaRow').show();
+            } else {
+                $('#emptyMahasiswaRow').hide();
+                
+                window.selectedMahasiswa.forEach(function(mahasiswa, index) {
+                    tbody.append(`
+                        <tr>
+                            <td>${mahasiswa.nama}</td>
+                            <td>${mahasiswa.nim || '-'}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn-remove-mahasiswa btn btn-sm btn-danger" data-index="${index}">
+                                    Hapus
+                                </button>
+                            </td>
+                        </tr>
+                    `);
+                });
+            }
+            
+            // Update hidden input dengan data mahasiswa yang dipilih
+            $('#selectedMahasiswaInput').val(JSON.stringify(window.selectedMahasiswa.map(m => m.id)));
+            
+            // Set mahasiswa_id dengan ID terakhir yang dipilih untuk kompatibilitas
+            if (window.selectedMahasiswa.length > 0) {
+                $('#mahasiswa_id').val(window.selectedMahasiswa[window.selectedMahasiswa.length - 1].id);
+            } else {
+                $('#mahasiswa_id').val('');
+            }
+        }
+        
+        // Event click untuk tombol "Tambahkan ke Daftar" - menggunakan event delegation
+        $(document).off('click', '#btnAddMahasiswaToList').on('click', '#btnAddMahasiswaToList', function() {
+            console.log('Button Add Mahasiswa clicked!');
+            
+            var select = $('#mahasiswa_select');
+            var mahasiswaId = select.val();
+            
+            if (!mahasiswaId) {
+                alert('Silakan pilih mahasiswa terlebih dahulu!');
+                return;
+            }
+            
+            if (isMahasiswaSelected(mahasiswaId)) {
+                alert('Mahasiswa ini sudah ditambahkan ke daftar!');
+                return;
+            }
+            
+            var option = select.find('option:selected');
+            var mahasiswaData = {
+                id: mahasiswaId,
+                nama: option.data('nama'),
+                nim: option.data('nim')
+            };
+            
+            window.selectedMahasiswa.push(mahasiswaData);
+            updateSelectedMahasiswaTable();
+            
+            // Reset select
+            select.val('').trigger('change');
+        });
+        
+        // Event click untuk tombol hapus mahasiswa dari daftar
+        $(document).off('click', '.btn-remove-mahasiswa').on('click', '.btn-remove-mahasiswa', function() {
+            var index = $(this).data('index');
+            window.selectedMahasiswa.splice(index, 1);
+            updateSelectedMahasiswaTable();
+        });
+        
+        // Event submit form
+        $(document).off('submit', '#formAddMahasiswa').on('submit', '#formAddMahasiswa', function(e) {
+            if (window.selectedMahasiswa.length === 0) {
+                e.preventDefault();
+                swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih Mahasiswa',
+                    text: 'Silakan pilih minimal satu mahasiswa!'
+                });
+                return false;
+            }
+        });
+        
+        // Reset array saat modal dibuka
+        $(document).off('shown.bs.modal', '#addMahasiswaModal').on('shown.bs.modal', '#addMahasiswaModal', function() {
+            window.selectedMahasiswa = [];
+            updateSelectedMahasiswaTable();
+        });
+        
+        // Inisialisasi tabel
+        updateSelectedMahasiswaTable();
+    }
+
+    // Initialize events immediately
+    initializeModalEvents();
+    
+    // Re-initialize when project detail is loaded
+    document.addEventListener('proyekDetailLoaded', function(event) {
+        console.log('Proyek detail loaded, re-initializing modal events');
+        setTimeout(function() {
+            initializeModalEvents();
+        }, 500);
     });
+    
+    // Re-initialize when any modal is shown
+    $(document).on('shown.bs.modal', '.modal', function() {
+        console.log('Modal shown, re-initializing events');
+        setTimeout(function() {
+            initializeModalEvents();
+        }, 100);
+    });
+});
 </script>

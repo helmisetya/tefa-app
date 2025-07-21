@@ -28,6 +28,251 @@ class DataProgresProyekDosenController extends Controller
         return ['isLeader' => $isLeader, 'isMember' => $isMember];
     }
 
+    private function getAssignedName($progres) 
+    {
+        if (!empty($progres->project_leader_id)) {
+            $leader = DB::table('t_project_leader')
+                ->where('project_leader_id', $progres->project_leader_id)
+                ->whereNull('deleted_at')
+                ->first();
+                
+            if ($leader) {
+                if ($leader->leader_type === 'Dosen') {
+                    $leaderDetail = DB::table('d_dosen')
+                        ->where('dosen_id', $leader->leader_id)
+                        ->first();
+                    return $leaderDetail ? $leaderDetail->nama_dosen : 'Project Leader';
+                } else if ($leader->leader_type === 'Profesional') {
+                    $leaderDetail = DB::table('d_profesional')
+                        ->where('profesional_id', $leader->leader_id)
+                        ->first();
+                    return $leaderDetail ? $leaderDetail->nama_profesional : 'Project Leader';
+                } else {
+                    return 'Project Leader';
+                }
+            }
+        } 
+        else if (!empty($progres->project_member_dosen_id)) {
+            $dosen = DB::table('t_project_member_dosen')
+                ->join('d_dosen', 't_project_member_dosen.dosen_id', '=', 'd_dosen.dosen_id')
+                ->where('t_project_member_dosen.project_member_dosen_id', $progres->project_member_dosen_id)
+                ->select('d_dosen.nama_dosen')
+                ->first();
+            
+            return $dosen ? $dosen->nama_dosen : 'Unknown Dosen';
+        } 
+        else if (!empty($progres->project_member_profesional_id)) {
+            $profesional = DB::table('t_project_member_profesional')
+                ->join('d_profesional', 't_project_member_profesional.profesional_id', '=', 'd_profesional.profesional_id')
+                ->where('t_project_member_profesional.project_member_profesional_id', $progres->project_member_profesional_id)
+                ->select('d_profesional.nama_profesional')
+                ->first();
+            
+            return $profesional ? $profesional->nama_profesional : 'Unknown Profesional';
+        } 
+        else if (!empty($progres->project_member_mahasiswa_id)) {
+            $mahasiswa = DB::table('t_project_member_mahasiswa')
+                ->join('d_mahasiswa', 't_project_member_mahasiswa.mahasiswa_id', '=', 'd_mahasiswa.mahasiswa_id')
+                ->where('t_project_member_mahasiswa.project_member_mahasiswa_id', $progres->project_member_mahasiswa_id)
+                ->select('d_mahasiswa.nama_mahasiswa')
+                ->first();
+            
+            return $mahasiswa ? $mahasiswa->nama_mahasiswa : 'Unknown Mahasiswa';
+        } 
+        
+        return 'Not Assigned';
+    }
+
+    private function validateProgressDates(Request $request, $proyekId)
+    {
+        $proyek = DB::table('m_proyek')
+            ->where('proyek_id', $proyekId)
+            ->first();
+            
+        if (!$proyek) {
+            return ['success' => false, 'message' => 'Proyek tidak ditemukan'];
+        }
+        
+        $errors = [];
+        
+        if ($request->status_progres === 'In Progress') {
+            if (empty($request->tanggal_mulai_progres)) {
+                $errors['tanggal_mulai_progres'] = ['Tanggal mulai harus diisi untuk status In Progress'];
+            }
+            if (empty($request->tanggal_selesai_progres)) {
+                $errors['tanggal_selesai_progres'] = ['Tanggal selesai harus diisi untuk status In Progress'];
+            }
+        }
+        
+        // Validate with project date range
+        if ($request->tanggal_mulai_progres || $request->tanggal_selesai_progres) {
+            $proyekMulai = Carbon::parse($proyek->tanggal_mulai);
+            $proyekSelesai = Carbon::parse($proyek->tanggal_selesai);
+            
+            if ($request->tanggal_mulai_progres) {
+                $tanggalMulai = Carbon::parse($request->tanggal_mulai_progres);
+                
+                if ($tanggalMulai->lt($proyekMulai)) {
+                    $errors['tanggal_mulai_progres'] = ['Tanggal mulai tidak boleh sebelum tanggal mulai proyek (' . $proyekMulai->format('d-m-Y') . ')'];
+                }
+                
+                if ($tanggalMulai->gt($proyekSelesai)) {
+                    $errors['tanggal_mulai_progres'] = ['Tanggal mulai tidak boleh setelah tanggal selesai proyek (' . $proyekSelesai->format('d-m-Y') . ')'];
+                }
+            }
+            
+            if ($request->tanggal_selesai_progres) {
+                $tanggalSelesai = Carbon::parse($request->tanggal_selesai_progres);
+                
+                if ($tanggalSelesai->lt($proyekMulai)) {
+                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh sebelum tanggal mulai proyek (' . $proyekMulai->format('d-m-Y') . ')'];
+                }
+                
+                if ($tanggalSelesai->gt($proyekSelesai)) {
+                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh setelah tanggal selesai proyek (' . $proyekSelesai->format('d-m-Y') . ')'];
+                }
+            }
+            
+            if ($request->tanggal_mulai_progres && $request->tanggal_selesai_progres) {
+                $tanggalMulai = Carbon::parse($request->tanggal_mulai_progres);
+                $tanggalSelesai = Carbon::parse($request->tanggal_selesai_progres);
+                
+                if ($tanggalMulai->gt($tanggalSelesai)) {
+                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh sebelum tanggal mulai'];
+                }
+            }
+        }
+        
+        return ['success' => empty($errors), 'errors' => $errors];
+    }
+
+    private function validateStatusConsistency(Request $request, $progresId = null)
+    {
+        $errors = [];
+        $status = $request->input('status_progres');
+        $persentase = intval($request->input('persentase_progres', 0));
+        
+        // Get existing sub progres if this is an update
+        $existingSubProgres = [];
+        if ($progresId) {
+            $existingSubProgres = DB::table('t_sub_progres_proyek')
+                ->where('progres_proyek_id', $progresId)
+                ->whereNull('deleted_at')
+                ->get();
+        }
+        
+        // Get sub progres data from request
+        $subProgresData = [];
+        if ($request->has('sub_progres_data')) {
+            $subProgresData = json_decode($request->input('sub_progres_data'), true) ?: [];
+        }
+        
+        // Determine if we have sub progres
+        $hasSubProgres = !empty($subProgresData) || !empty($existingSubProgres);
+        $totalSubProgres = 0;
+        
+        if (!empty($subProgresData)) {
+            $totalSubProgres = collect($subProgresData)->sum('persentase_sub_progres');
+        } elseif (!empty($existingSubProgres)) {
+            $totalSubProgres = $existingSubProgres->sum('persentase_sub_progres');
+        }
+        
+        // Validasi berdasarkan status
+        switch ($status) {
+            case 'To Do':
+                if ($hasSubProgres && !empty($subProgresData)) {
+                    $errors['status_progres'] = ['Status "To Do" tidak dapat memiliki detail progres. Hapus semua detail progres terlebih dahulu.'];
+                } elseif ($persentase != 0) {
+                    $errors['persentase_progres'] = ['Status "To Do" harus memiliki persentase 0%'];
+                }
+                break;
+                
+            case 'In Progress':
+                if ($hasSubProgres) {
+                    if ($totalSubProgres > 100) {
+                        $errors['sub_progres'] = ["Total detail progres ({$totalSubProgres}%) melebihi 100%. Kurangi persentase beberapa detail progres."];
+                    } else {
+                        // Auto-update persentase dengan total sub progres
+                        $request->merge(['persentase_progres' => $totalSubProgres]);
+                    }
+                } else {
+                    if ($persentase <= 0 || $persentase >= 100) {
+                        $errors['persentase_progres'] = ['Status "In Progress" harus memiliki persentase antara 1-99%'];
+                    }
+                }
+                break;
+                
+            case 'Done':
+                if ($hasSubProgres) {
+                    if ($totalSubProgres != 100) {
+                        $errors['status_progres'] = ["Tidak dapat mengubah status ke 'Done'. Total detail progres adalah {$totalSubProgres}%, harus 100%."];
+                    } else {
+                        // Auto-update persentase dengan total sub progres
+                        $request->merge(['persentase_progres' => 100]);
+                    }
+                } else {
+                    if ($persentase != 100) {
+                        $errors['persentase_progres'] = ['Status "Done" harus memiliki persentase 100%'];
+                    }
+                }
+                break;
+        }
+        
+        return ['success' => empty($errors), 'errors' => $errors];
+    }
+
+    private function prepareAssignmentData(Request $request)
+    {
+        $data = [
+            'project_leader_id' => null,
+            'project_member_dosen_id' => null,
+            'project_member_profesional_id' => null,
+            'project_member_mahasiswa_id' => null,
+        ];
+        
+        if ($request->has('assigned_type') && !empty($request->assigned_to)) {
+            switch ($request->assigned_type) {
+                case 'leader':
+                    $data['project_leader_id'] = $request->assigned_to;
+                    break;
+                case 'dosen':
+                    $data['project_member_dosen_id'] = $request->assigned_to;
+                    break;
+                case 'profesional':
+                    $data['project_member_profesional_id'] = $request->assigned_to;
+                    break;
+                case 'mahasiswa':
+                    $data['project_member_mahasiswa_id'] = $request->assigned_to;
+                    break;
+            }
+        }
+        
+        return $data;
+    }
+
+    private function prepareDateData(Request $request, $progres = null)
+    {
+        $data = [
+            'tanggal_mulai_progres' => null,
+            'tanggal_selesai_progres' => null,
+        ];
+        
+        if ($request->status_progres === 'In Progress') {
+            $data['tanggal_mulai_progres'] = $request->tanggal_mulai_progres ?: null;
+            $data['tanggal_selesai_progres'] = $request->tanggal_selesai_progres ?: null;
+        } else {
+            // Preserve existing dates if not In Progress
+            if ($progres) {
+                $data['tanggal_mulai_progres'] = $progres->tanggal_mulai_progres;
+                $data['tanggal_selesai_progres'] = $progres->tanggal_selesai_progres;
+            }
+        }
+        
+        return $data;
+    }
+
+    // =================== EXISTING METHODS (ENHANCED) ===================
+
     public function getTeamMembers($proyekId)
     {
         try {
@@ -233,6 +478,8 @@ class DataProgresProyekDosenController extends Controller
         
         // Get current dosen member ID for permission checking
         $currentDosenMemberId = null;
+        $currentLeaderId = null;
+        
         if (!$roleCheck['isLeader']) {
             $currentDosenMemberId = DB::table('t_project_member_dosen')
                 ->where('proyek_id', $id)
@@ -241,59 +488,73 @@ class DataProgresProyekDosenController extends Controller
                 ->value('project_member_dosen_id');
         }
         
+        if ($roleCheck['isLeader']) {
+            $currentLeaderId = DB::table('t_project_leader')
+                ->where('proyek_id', $id)
+                ->where('leader_type', 'Dosen')
+                ->where('leader_id', $dosenId)
+                ->whereNull('deleted_at')
+                ->value('project_leader_id');
+        }
+        
         // Process each item
-        $progres->getCollection()->transform(function ($item) use ($roleCheck, $currentDosenMemberId, $dosenId) {
-            // Get assigned name from JOIN data
-            $assignedName = 'Not Assigned';
+        $progres->getCollection()->transform(function ($item) use ($roleCheck, $currentDosenMemberId, $currentLeaderId, $dosenId) {
+        // Get assigned name from JOIN data
+        $item->assigned_name = $this->getAssignedNameFromJoinData($item);
+        
+        // Enhanced permission logic for dosen
+        $isAssignedToCurrentUser = false;
+        $isCreatedByCurrentUser = ($item->created_by == $dosenId);
+        
+        // Check if this progress is assigned to current user
+        if ($roleCheck['isLeader'] && $item->project_leader_id === $currentLeaderId) {
+            $isAssignedToCurrentUser = true;
+        } elseif (!$roleCheck['isLeader'] && $item->project_member_dosen_id === $currentDosenMemberId) {
+            $isAssignedToCurrentUser = true;
+        }
+        
+        // 🔐 UPDATED PERMISSION LOGIC
+        if ($roleCheck['isLeader']) {
+            // ✅ Project Leader: Full access with restriction on assigned tasks
+            $item->can_edit = true;
+            $item->can_view_detail = true;
+            $item->action_type = 'edit'; // Icon pensil untuk edit
             
-            if (!empty($item->project_leader_id)) {
-                if (!empty($item->leader_dosen_nama)) {
-                    $assignedName = $item->leader_dosen_nama;
-                } elseif (!empty($item->leader_profesional_nama)) {
-                    $assignedName = $item->leader_profesional_nama;
-                } else {
-                    $assignedName = 'Project Leader';
-                }
-            } 
-            elseif (!empty($item->project_member_dosen_id) && !empty($item->member_dosen_nama)) {
-                $assignedName = $item->member_dosen_nama;
-            } 
-            elseif (!empty($item->project_member_profesional_id) && !empty($item->member_profesional_nama)) {
-                $assignedName = $item->member_profesional_nama;
-            } 
-            elseif (!empty($item->project_member_mahasiswa_id) && !empty($item->member_mahasiswa_nama)) {
-                $assignedName = $item->member_mahasiswa_nama;
-            }
-            
-            $item->assigned_name = $assignedName;
-            
-            // Permission flags
-            $item->can_edit = $roleCheck['isLeader'] || 
-                            ($item->project_member_dosen_id === $currentDosenMemberId);
-            
-            // Logic delete permission
-            if ($roleCheck['isLeader']) {
-                $item->can_delete = true;
+            // Leader can delete everything EXCEPT tasks assigned to themselves
+            if ($isAssignedToCurrentUser) {
+                $item->can_delete = false; // ❌ Cannot delete tasks assigned to themselves
+                $item->delete_restriction_reason = 'assigned_to_leader';
             } else {
-                $item->can_delete = ($item->project_member_dosen_id === $currentDosenMemberId) && 
-                                ($item->created_by == $dosenId);
+                $item->can_delete = true;  // ✅ Can delete others' tasks
             }
-            
-            // Unset kolom tambahan yang tidak diperlukan di frontend
-            unset($item->leader_dosen_nama);
-            unset($item->leader_profesional_nama);
-            unset($item->member_dosen_nama);
-            unset($item->member_profesional_nama);
-            unset($item->member_mahasiswa_nama);
-            
-            // Check if task is overdue
-            $item->is_overdue = false;
-            if ($item->status_progres === 'In Progress' && $item->tanggal_selesai_progres) {
-                $currentDate = Carbon::now();
-                $endDate = Carbon::parse($item->tanggal_selesai_progres);
-                $item->is_overdue = $currentDate->gt($endDate);
-            }
-            return $item;
+        } else {
+            // 👥 Member: View only access
+            $item->can_edit = false;        // ❌ Cannot edit
+            $item->can_delete = false;      // ❌ Cannot delete  
+            $item->can_view_detail = true;  // ✅ Can view details
+            $item->action_type = 'view';    // Icon mata untuk view only
+        }
+        
+        // Additional flags for frontend
+        $item->is_assigned_to_me = $isAssignedToCurrentUser;
+        $item->is_created_by_me = $isCreatedByCurrentUser;
+        $item->user_role = $roleCheck['isLeader'] ? 'leader' : 'member';
+        
+        // Unset kolom tambahan yang tidak diperlukan di frontend
+        unset($item->leader_dosen_nama);
+        unset($item->leader_profesional_nama);
+        unset($item->member_dosen_nama);
+        unset($item->member_profesional_nama);
+        unset($item->member_mahasiswa_nama);
+        
+        // Check if task is overdue
+        $item->is_overdue = false;
+        if ($item->status_progres === 'In Progress' && $item->tanggal_selesai_progres) {
+            $currentDate = Carbon::now();
+            $endDate = Carbon::parse($item->tanggal_selesai_progres);
+            $item->is_overdue = $currentDate->gt($endDate);
+        }
+        return $item;
         });
 
         $paginationHtml = ''; 
@@ -310,6 +571,7 @@ class DataProgresProyekDosenController extends Controller
                 'isLeader' => $roleCheck['isLeader'],
                 'isMember' => $roleCheck['isMember'],
                 'currentDosenMemberId' => $currentDosenMemberId,
+                'currentLeaderId' => $currentLeaderId,
                 'data' => $progres->items(),
                 'proyek' => $proyek,
                 'pagination' => [
@@ -330,553 +592,37 @@ class DataProgresProyekDosenController extends Controller
             'isLeader' => $roleCheck['isLeader'],
             'isMember' => $roleCheck['isMember'],
             'currentDosenMemberId' => $currentDosenMemberId, 
+            'currentLeaderId' => $currentLeaderId,
         ]);
     }
 
-    private function validateProgressDates(Request $request, $proyekId)
+    private function getAssignedNameFromJoinData($item)
     {
-        $proyek = DB::table('m_proyek')
-            ->where('proyek_id', $proyekId)
-            ->first();
-            
-        if (!$proyek) {
-            return ['success' => false, 'message' => 'Proyek tidak ditemukan'];
-        }
-        
-        $errors = [];
-        
-        if ($request->status_progres === 'In Progress') {
-            if (empty($request->tanggal_mulai_progres)) {
-                $errors['tanggal_mulai_progres'] = ['Tanggal mulai harus diisi untuk status In Progress'];
-            }
-            if (empty($request->tanggal_selesai_progres)) {
-                $errors['tanggal_selesai_progres'] = ['Tanggal selesai harus diisi untuk status In Progress'];
-            }
-        }
-        
-        // Validate with project date range
-        if ($request->tanggal_mulai_progres || $request->tanggal_selesai_progres) {
-            $proyekMulai = Carbon::parse($proyek->tanggal_mulai);
-            $proyekSelesai = Carbon::parse($proyek->tanggal_selesai);
-            
-            if ($request->tanggal_mulai_progres) {
-                $tanggalMulai = Carbon::parse($request->tanggal_mulai_progres);
-                
-                if ($tanggalMulai->lt($proyekMulai)) {
-                    $errors['tanggal_mulai_progres'] = ['Tanggal mulai tidak boleh sebelum tanggal mulai proyek (' . $proyekMulai->format('d-m-Y') . ')'];
-                }
-                
-                if ($tanggalMulai->gt($proyekSelesai)) {
-                    $errors['tanggal_mulai_progres'] = ['Tanggal mulai tidak boleh setelah tanggal selesai proyek (' . $proyekSelesai->format('d-m-Y') . ')'];
-                }
-            }
-            
-            if ($request->tanggal_selesai_progres) {
-                $tanggalSelesai = Carbon::parse($request->tanggal_selesai_progres);
-                
-                if ($tanggalSelesai->lt($proyekMulai)) {
-                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh sebelum tanggal mulai proyek (' . $proyekMulai->format('d-m-Y') . ')'];
-                }
-                
-                if ($tanggalSelesai->gt($proyekSelesai)) {
-                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh setelah tanggal selesai proyek (' . $proyekSelesai->format('d-m-Y') . ')'];
-                }
-            }
-            
-            if ($request->tanggal_mulai_progres && $request->tanggal_selesai_progres) {
-                $tanggalMulai = Carbon::parse($request->tanggal_mulai_progres);
-                $tanggalSelesai = Carbon::parse($request->tanggal_selesai_progres);
-                
-                if ($tanggalMulai->gt($tanggalSelesai)) {
-                    $errors['tanggal_selesai_progres'] = ['Tanggal selesai tidak boleh sebelum tanggal mulai'];
-                }
-            }
-        }
-        
-        return ['success' => empty($errors), 'errors' => $errors];
-    }
-
-    public function getMyProgresByProyek($id, Request $request)
-    {
-        try {
-            $dosenId = session('dosen_id');
-            
-            if (!$dosenId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data dosen tidak ditemukan'
-                ], 401);
-            }
-
-            $dosenInfo = DB::table('d_dosen')
-                ->where('dosen_id', $dosenId)
-                ->select('dosen_id', 'nama_dosen')
-                ->first();
-                
-            // Check role dosen dalam proyek
-            $roleCheck = $this->checkDosenRole($id, $dosenId);
-            
-            if (!$roleCheck['isLeader'] && !$roleCheck['isMember']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda tidak memiliki akses ke proyek ini'
-                ], 403);
-            }
-
-            $proyek = DB::table('m_proyek')
-                ->where('proyek_id', $id)
-                ->whereNull('deleted_at')
-                ->first();
-                
-            if (!$proyek) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Proyek tidak ditemukan'
-                ], 404);
-            }
-
-            $search = $request->input('search_my_progres_proyek', '');
-            $perPageMyProgres = $request->input('per_page_my_progres', 3);
-            $page = $request->input('page', 1);
-
-
-            $currentDosenMemberId = null;
-            $currentLeaderId = null;
-            
-            if ($roleCheck['isLeader']) {
-                $currentLeaderId = DB::table('t_project_leader')
-                    ->where('proyek_id', $id)
-                    ->where('leader_type', 'Dosen')
-                    ->where('leader_id', $dosenId)
-                    ->whereNull('deleted_at')
-                    ->value('project_leader_id');
-            }
-            
-            if ($roleCheck['isMember']) {
-                $currentDosenMemberId = DB::table('t_project_member_dosen')
-                    ->where('proyek_id', $id)
-                    ->where('dosen_id', $dosenId)
-                    ->whereNull('deleted_at')
-                    ->value('project_member_dosen_id');
-            }
-
-
-            $query = DB::table('t_progres_proyek')
-                ->where('t_progres_proyek.proyek_id', $id)
-                ->whereNull('t_progres_proyek.deleted_at')
-                ->where(function($q) use ($dosenId, $currentDosenMemberId, $currentLeaderId) {
-                    $q->where('t_progres_proyek.created_by', $dosenId);
-                    
-                    if ($currentDosenMemberId) {
-                        $q->orWhere('t_progres_proyek.project_member_dosen_id', $currentDosenMemberId);
-                    }
-                    
-                    if ($currentLeaderId) {
-                        $q->orWhere('t_progres_proyek.project_leader_id', $currentLeaderId);
-                    }
-                })
-                ->leftJoin('t_project_leader', 't_progres_proyek.project_leader_id', '=', 't_project_leader.project_leader_id')
-                ->leftJoin('d_dosen as leader_dosen', function($join) {
-                    $join->on('t_project_leader.leader_id', '=', 'leader_dosen.dosen_id')
-                        ->where('t_project_leader.leader_type', '=', 'Dosen');
-                })
-                ->leftJoin('d_profesional as leader_profesional', function($join) {
-                    $join->on('t_project_leader.leader_id', '=', 'leader_profesional.profesional_id')
-                        ->where('t_project_leader.leader_type', '=', 'Profesional');
-                })
-                ->leftJoin('t_project_member_dosen', 't_progres_proyek.project_member_dosen_id', '=', 't_project_member_dosen.project_member_dosen_id')
-                ->leftJoin('d_dosen as member_dosen', 't_project_member_dosen.dosen_id', '=', 'member_dosen.dosen_id')
-                ->leftJoin('t_project_member_profesional', 't_progres_proyek.project_member_profesional_id', '=', 't_project_member_profesional.project_member_profesional_id')
-                ->leftJoin('d_profesional as member_profesional', 't_project_member_profesional.profesional_id', '=', 'member_profesional.profesional_id')
-                ->leftJoin('t_project_member_mahasiswa', 't_progres_proyek.project_member_mahasiswa_id', '=', 't_project_member_mahasiswa.project_member_mahasiswa_id')
-                ->leftJoin('d_mahasiswa as member_mahasiswa', 't_project_member_mahasiswa.mahasiswa_id', '=', 'member_mahasiswa.mahasiswa_id')
-                ->select(
-                    't_progres_proyek.*',
-                    'leader_dosen.nama_dosen as leader_dosen_nama',
-                    'leader_profesional.nama_profesional as leader_profesional_nama',
-                    'member_dosen.nama_dosen as member_dosen_nama',
-                    'member_profesional.nama_profesional as member_profesional_nama',
-                    'member_mahasiswa.nama_mahasiswa as member_mahasiswa_nama'
-                );
-
-            // Apply search filter
-            if ($search) {
-                $query->where(function($q) use ($search) {
-                    $q->where('t_progres_proyek.nama_progres', 'like', "%{$search}%")
-                    ->orWhere('t_progres_proyek.deskripsi_progres', 'like', "%{$search}%")
-                    ->orWhere('leader_dosen.nama_dosen', 'like', "%{$search}%")
-                    ->orWhere('leader_profesional.nama_profesional', 'like', "%{$search}%")
-                    ->orWhere('member_dosen.nama_dosen', 'like', "%{$search}%")
-                    ->orWhere('member_profesional.nama_profesional', 'like', "%{$search}%")
-                    ->orWhere('member_mahasiswa.nama_mahasiswa', 'like', "%{$search}%")
-                    ->orWhere('t_progres_proyek.status_progres', 'like', "%{$search}%");
-                });
-            }
-
-            $myProgres = $query->orderBy('t_progres_proyek.created_at', 'desc')
-                ->paginate($perPageMyProgres, ['*'], 'page', $page);
-
-            $myProgres->getCollection()->transform(function ($item) use ($dosenId, $currentDosenMemberId, $currentLeaderId, $roleCheck) {
-                // Determine assigned name
-                $assignedName = 'Not Assigned';
-                
-                if (!empty($item->project_leader_id)) {
-                    if (!empty($item->leader_dosen_nama)) {
-                        $assignedName = $item->leader_dosen_nama;
-                    } elseif (!empty($item->leader_profesional_nama)) {
-                        $assignedName = $item->leader_profesional_nama;
-                    } else {
-                        $assignedName = 'Project Leader';
-                    }
-                } 
-                elseif (!empty($item->project_member_dosen_id) && !empty($item->member_dosen_nama)) {
-                    $assignedName = $item->member_dosen_nama;
-                } 
-                elseif (!empty($item->project_member_profesional_id) && !empty($item->member_profesional_nama)) {
-                    $assignedName = $item->member_profesional_nama;
-                } 
-                elseif (!empty($item->project_member_mahasiswa_id) && !empty($item->member_mahasiswa_nama)) {
-                    $assignedName = $item->member_mahasiswa_nama;
-                }
-                
-                $item->assigned_name = $assignedName;
-
-                // Determine progress type dan creation status
-                $isCreatedByCurrentUser = ($item->created_by == $dosenId);
-                $isAssignedAsLeader = ($item->project_leader_id === $currentLeaderId);
-                $isAssignedAsMember = ($item->project_member_dosen_id === $currentDosenMemberId);
-                $isAssigned = $isAssignedAsLeader || $isAssignedAsMember;
-
-                if ($isCreatedByCurrentUser && $isAssigned) {
-                    $item->progress_type = 'created';
-                } elseif (!$isCreatedByCurrentUser && $isAssigned) {
-                    $item->progress_type = 'assigned';
-                } else {
-                    $item->progress_type = 'unknown';
-                }
-
-                // SPECIAL LOGIC untuk My Progres: Permission flags
-                $item->can_edit = $roleCheck['isLeader'] || 
-                                ($item->project_member_dosen_id === $currentDosenMemberId) ||
-                                ($item->project_leader_id === $currentLeaderId);
-                
-                // MODIFIKASI LOGIC DELETE untuk My Progres
-                if ($roleCheck['isLeader']) {
-                    if ($isCreatedByCurrentUser) {
-                        $item->can_delete = true;
-                        $item->delete_reason = 'created_by_leader';
-                    } else {
-                        // Jika progres di-assign kepada dia dari koordinator → TIDAK BISA DELETE
-                        $item->can_delete = false;
-                        $item->delete_reason = 'assigned_from_coordinator';
-                    }
-                } else {
-                    // LOGIC EXISTING untuk Member
-                    $item->can_delete = (($item->project_member_dosen_id === $currentDosenMemberId) || 
-                                    ($item->project_leader_id === $currentLeaderId)) && 
-                                    ($item->created_by == $dosenId);
-                    $item->delete_reason = $item->can_delete ? 'created_by_member' : 'not_creator';
-                }
-
-                // TAMBAHAN: Flag untuk frontend 
-                $item->is_created_by_current_user = $isCreatedByCurrentUser;
-                $item->is_assigned_from_coordinator = !$isCreatedByCurrentUser && $isAssigned;
-
-                // Unset kolom tambahan
-                unset($item->leader_dosen_nama);
-                unset($item->leader_profesional_nama);
-                unset($item->member_dosen_nama);
-                unset($item->member_profesional_nama);
-                unset($item->member_mahasiswa_nama);
-
-                $item->is_overdue = false;
-                if ($item->status_progres === 'In Progress' && $item->tanggal_selesai_progres) {
-                    $currentDate = Carbon::now();
-                    $endDate = Carbon::parse($item->tanggal_selesai_progres);
-                    $item->is_overdue = $currentDate->gt($endDate);
-                }
-                return $item;
-            });
-
-            $paginationHtml = ''; 
-            if($myProgres->hasPages()) {
-                $paginationHtml = view('vendor.pagination.custom', [
-                    'paginator' => $myProgres,
-                    'elements' => $myProgres->links()->elements,
-                ])->render();
-            }
-
-            return response()->json([
-                'success' => true,
-                'isLeader' => $roleCheck['isLeader'],
-                'isMember' => $roleCheck['isMember'],
-                'data' => $myProgres->items(),
-                'dosenInfo' => $dosenInfo,
-                'pagination' => [
-                    'current_page' => $myProgres->currentPage(),
-                    'per_page_my_progres' => $perPageMyProgres,
-                    'total' => $myProgres->total(),
-                    'last_page' => $myProgres->lastPage(),
-                    'html' => $paginationHtml
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat mengambil data my progres: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    public function storeProgresProyek(Request $request)
-    {
-        try {
-            $dosenId = session('dosen_id');
-            
-            if (!$dosenId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data dosen tidak ditemukan'
-                ], 401);
-            }
-
-            // Check role dosen dalam proyek
-            $roleCheck = $this->checkDosenRole($request->proyek_id, $dosenId);
-            
-            if (!$roleCheck['isLeader'] && !$roleCheck['isMember']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda tidak memiliki akses untuk menambah progres di proyek ini'
-                ], 403);
-            }
-
-            $convertEmptyToNull = function($value) {
-                return empty($value) ? null : $value;
-            };
-
-            // Check if single or multiple progres entries
-            $isSingle = $request->input('is_single', 1);
-            
-            if ($isSingle == 1) {
-                // Validate single progres entry
-                $validator = Validator::make($request->all(), [
-                    'proyek_id' => 'required|string|exists:m_proyek,proyek_id',
-                    'nama_progres' => 'required|string|max:255',
-                    'deskripsi_progres' => 'nullable|string',
-                    'tanggal_mulai_progres' => 'nullable|date',
-                    'tanggal_selesai_progres' => 'nullable|date|after_or_equal:tanggal_mulai_progres',
-                    'status_progres' => 'required|in:To Do,In Progress,Done',
-                    'persentase_progres' => 'required|integer|min:0|max:100',
-                    'assigned_type' => 'nullable|in:leader,dosen,profesional,mahasiswa',
-                    'assigned_to' => 'nullable|string',
-                ]);
-                
-                if ($validator->fails()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Validasi gagal',
-                        'errors' => $validator->errors()
-                    ], 422);
-                }
-
-                // TAMBAHAN: Validasi tanggal dengan range proyek
-                $dateValidation = $this->validateProgressDates($request, $request->proyek_id);
-                if (!$dateValidation['success']) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Validasi tanggal gagal',
-                        'errors' => $dateValidation['errors']
-                    ], 422);
-                }
-
-                // Validasi assignment berdasarkan role
-                if (!$roleCheck['isLeader'] && $request->has('assigned_to')) {
-                    if ($request->assigned_type === 'dosen') {
-                        $dosenMemberId = DB::table('t_project_member_dosen')
-                            ->where('proyek_id', $request->proyek_id)
-                            ->where('dosen_id', $dosenId)
-                            ->whereNull('deleted_at')
-                            ->value('project_member_dosen_id');
-                        
-                        if ($request->assigned_to !== $dosenMemberId) {
-                            return response()->json([
-                                'success' => false,
-                                'message' => 'Anda hanya dapat menugaskan progres kepada diri sendiri'
-                            ], 403);
-                        }
-                    } else {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'Anda hanya dapat menugaskan progres kepada diri sendiri'
-                        ], 403);
-                    }
-                }
-                
-                // Generate UUID for progres ID
-                $progresId = (string) Str::uuid();
-                
-                // Prepare assignment data
-                $projectLeaderId = null;
-                $projectMemberDosenId = null;
-                $projectMemberProfesionalId = null;
-                $projectMemberMahasiswaId = null;
-                
-                if ($request->has('assigned_type') && $request->has('assigned_to') && !empty($request->assigned_to)) {
-                    switch ($request->assigned_type) {
-                        case 'leader':
-                            $projectLeaderId = $request->assigned_to;
-                            break;
-                        case 'dosen':
-                            $projectMemberDosenId = $request->assigned_to;
-                            break;
-                        case 'profesional':
-                            $projectMemberProfesionalId = $request->assigned_to;
-                            break;
-                        case 'mahasiswa':
-                            $projectMemberMahasiswaId = $request->assigned_to;
-                            break;
-                    }
-                }
-                
-                // Insert data into t_progres_proyek table
-                DB::table('t_progres_proyek')->insert([
-                    'progres_proyek_id' => $progresId,
-                    'proyek_id' => $request->proyek_id,
-                    'project_leader_id' => $projectLeaderId,
-                    'project_member_dosen_id' => $projectMemberDosenId,
-                    'project_member_profesional_id' => $projectMemberProfesionalId,
-                    'project_member_mahasiswa_id' => $projectMemberMahasiswaId,
-                    'assigned_to' => $request->assigned_to,
-                    'nama_progres' => $request->nama_progres,
-                    'deskripsi_progres' => $request->deskripsi_progres,
-                    'tanggal_mulai_progres' => $convertEmptyToNull($request->tanggal_mulai_progres),
-                    'tanggal_selesai_progres' => $convertEmptyToNull($request->tanggal_selesai_progres),
-                    'status_progres' => $request->status_progres,
-                    'persentase_progres' => $request->persentase_progres,
-                    'created_at' => Carbon::now(),
-                    'created_by' => $dosenId, 
-                ]);
-                
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Data progres berhasil ditambahkan',
-                    'data' => [
-                        'progres_id' => $progresId
-                    ]
-                ]);
-                
+        if (!empty($item->project_leader_id)) {
+            if (!empty($item->leader_dosen_nama)) {
+                return $item->leader_dosen_nama;
+            } elseif (!empty($item->leader_profesional_nama)) {
+                return $item->leader_profesional_nama;
             } else {
-                // Handle multiple progres entries
-                $progresData = json_decode($request->input('progres_data'), true);
-                
-                if (empty($progresData) || !is_array($progresData)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Data progres tidak valid'
-                    ], 422);
-                }
-                
-                $insertedIds = [];
-                $errors = [];
-                
-                DB::beginTransaction();
-                
-                foreach ($progresData as $index => $progres) {
-                    // Validate each progres item dates
-                    $tempRequest = new Request($progres);
-                    $tempRequest->merge(['proyek_id' => $request->proyek_id]);
-                    
-                    if (isset($progres['status_progres']) && $progres['status_progres'] === 'In Progress') {
-                        $dateValidation = $this->validateProgressDates($tempRequest, $request->proyek_id);
-                        if (!$dateValidation['success']) {
-                            $errors[] = "Error pada data ke-" . ($index + 1) . ": " . implode(', ', array_values($dateValidation['errors'])[0]);
-                            continue;
-                        }
-                    }
-                    
-                    // Generate UUID for each progres
-                    $progresId = (string) Str::uuid();
-                    
-                    // Prepare assignment data
-                    $projectLeaderId = null;
-                    $projectMemberDosenId = null;
-                    $projectMemberProfesionalId = null;
-                    $projectMemberMahasiswaId = null;
-                    
-                    if (isset($progres['assigned_type']) && isset($progres['assigned_to']) && !empty($progres['assigned_to'])) {
-                        switch ($progres['assigned_type']) {
-                            case 'leader':
-                                $projectLeaderId = $progres['assigned_to'];
-                                break;
-                            case 'dosen':
-                                $projectMemberDosenId = $progres['assigned_to'];
-                                break;
-                            case 'profesional':
-                                $projectMemberProfesionalId = $progres['assigned_to'];
-                                break;
-                            case 'mahasiswa':
-                                $projectMemberMahasiswaId = $progres['assigned_to'];
-                                break;
-                        }
-                    }
-                    
-                    try {
-                        // Insert data into t_progres_proyek table
-                        DB::table('t_progres_proyek')->insert([
-                            'progres_proyek_id' => $progresId,
-                            'proyek_id' => $request->proyek_id,
-                            'project_leader_id' => $projectLeaderId,
-                            'project_member_dosen_id' => $projectMemberDosenId,
-                            'project_member_profesional_id' => $projectMemberProfesionalId,
-                            'project_member_mahasiswa_id' => $projectMemberMahasiswaId,
-                            'assigned_to' => $progres['assigned_to'] ?? null,
-                            'nama_progres' => $progres['nama_progres'],
-                            'deskripsi_progres' => $progres['deskripsi_progres'] ?? null,
-                            'tanggal_mulai_progres' => $convertEmptyToNull($progres['tanggal_mulai_progres'] ?? null),
-                            'tanggal_selesai_progres' => $convertEmptyToNull($progres['tanggal_selesai_progres'] ?? null),
-                            'status_progres' => $progres['status_progres'],
-                            'persentase_progres' => $progres['persentase_progres'],
-                            'created_at' => Carbon::now(),
-                            'created_by' => $dosenId,
-                        ]);
-                        
-                        $insertedIds[] = $progresId;
-                        
-                    } catch (\Exception $e) {
-                        $errors[] = "Error pada data ke-" . ($index + 1) . ": " . $e->getMessage();
-                    }
-                }
-                
-                if (count($errors) > 0) {
-                    DB::rollBack();
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Gagal menambahkan beberapa data progres',
-                        'errors' => $errors
-                    ], 422);
-                }
-                
-                DB::commit();
-                
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Semua data progres berhasil ditambahkan',
-                    'data' => [
-                        'inserted_ids' => $insertedIds
-                    ]
-                ]);
+                return 'Project Leader';
             }
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage(),
-            ], 500);
+        } 
+        elseif (!empty($item->project_member_dosen_id) && !empty($item->member_dosen_nama)) {
+            return $item->member_dosen_nama;
+        } 
+        elseif (!empty($item->project_member_profesional_id) && !empty($item->member_profesional_nama)) {
+            return $item->member_profesional_nama;
+        } 
+        elseif (!empty($item->project_member_mahasiswa_id) && !empty($item->member_mahasiswa_nama)) {
+            return $item->member_mahasiswa_nama;
         }
+        
+        return 'Not Assigned';
     }
 
-    public function storeMyProgres(Request $request)
+    // =================== SUB PROGRES METHODS ===================
+
+    public function getSubProgres($progresId)
     {
         try {
             $dosenId = session('dosen_id');
@@ -888,233 +634,9 @@ class DataProgresProyekDosenController extends Controller
                 ], 401);
             }
 
-            // Check role dosen dalam proyek
-            $roleCheck = $this->checkDosenRole($request->proyek_id, $dosenId);
-            
-            if (!$roleCheck['isLeader'] && !$roleCheck['isMember']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Anda tidak memiliki akses untuk menambah progres di proyek ini'
-                ], 403);
-            }
-
-            // Check if single or multiple progres entries
-            $isSingle = $request->input('is_single', 1);
-            
-            if ($isSingle == 1) {
-                // Validate single progres entry
-                $validator = Validator::make($request->all(), [
-                    'proyek_id' => 'required|string|exists:m_proyek,proyek_id',
-                    'nama_progres' => 'required|string|max:255',
-                    'deskripsi_progres' => 'nullable|string',
-                    'tanggal_mulai_progres' => 'nullable|date',
-                    'tanggal_selesai_progres' => 'nullable|date|after_or_equal:tanggal_mulai_progres',
-                    'status_progres' => 'required|in:To Do,In Progress,Done',
-                    'persentase_progres' => 'required|integer|min:0|max:100',
-                ]);
-                
-                if ($validator->fails()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Validasi gagal',
-                        'errors' => $validator->errors()
-                    ], 422);
-                }
-
-                // TAMBAHAN: Validasi tanggal dengan range proyek
-                $dateValidation = $this->validateProgressDates($request, $request->proyek_id);
-                if (!$dateValidation['success']) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Validasi tanggal gagal',
-                        'errors' => $dateValidation['errors']
-                    ], 422);
-                }
-
-                // Generate UUID for progres ID
-                $progresId = (string) Str::uuid();
-                
-                // Auto-assign ke diri sendiri
-                $projectLeaderId = null;
-                $projectMemberDosenId = null;
-                $assignedTo = null;
-                
-                if ($roleCheck['isLeader']) {
-                    $projectLeaderId = DB::table('t_project_leader')
-                        ->where('proyek_id', $request->proyek_id)
-                        ->where('leader_type', 'Dosen')
-                        ->where('leader_id', $dosenId)
-                        ->whereNull('deleted_at')
-                        ->value('project_leader_id');
-                    $assignedTo = $projectLeaderId;
-                } else {
-                    $projectMemberDosenId = DB::table('t_project_member_dosen')
-                        ->where('proyek_id', $request->proyek_id)
-                        ->where('dosen_id', $dosenId)
-                        ->whereNull('deleted_at')
-                        ->value('project_member_dosen_id');
-                    $assignedTo = $projectMemberDosenId;
-                }
-                
-                $convertEmptyToNull = function($value) {
-                    return empty($value) ? null : $value;
-                };
-                
-                // Insert data into t_progres_proyek table
-                DB::table('t_progres_proyek')->insert([
-                    'progres_proyek_id' => $progresId,
-                    'proyek_id' => $request->proyek_id,
-                    'project_leader_id' => $projectLeaderId,
-                    'project_member_dosen_id' => $projectMemberDosenId,
-                    'project_member_profesional_id' => null,
-                    'project_member_mahasiswa_id' => null,
-                    'assigned_to' => $assignedTo,
-                    'nama_progres' => $request->nama_progres,
-                    'deskripsi_progres' => $request->deskripsi_progres,
-                    'tanggal_mulai_progres' => $convertEmptyToNull($request->tanggal_mulai_progres),
-                    'tanggal_selesai_progres' => $convertEmptyToNull($request->tanggal_selesai_progres),
-                    'status_progres' => $request->status_progres,
-                    'persentase_progres' => $request->persentase_progres,
-                    'created_at' => Carbon::now(),
-                    'created_by' => $dosenId,
-                ]);
-                
-                return response()->json([
-                    'success' => true,
-                    'message' => 'My Progres berhasil ditambahkan',
-                    'data' => [
-                        'progres_id' => $progresId
-                    ]
-                ]);
-                
-            } else {
-                // Handle multiple progres entries
-                $progresData = json_decode($request->input('progres_data'), true);
-                
-                if (empty($progresData) || !is_array($progresData)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Data progres tidak valid'
-                    ], 422);
-                }
-                
-                $insertedIds = [];
-                $errors = [];
-                
-                DB::beginTransaction();
-                
-                // Auto-assign setup
-                $projectLeaderId = null;
-                $projectMemberDosenId = null;
-                $assignedTo = null;
-                
-                if ($roleCheck['isLeader']) {
-                    $projectLeaderId = DB::table('t_project_leader')
-                        ->where('proyek_id', $request->proyek_id)
-                        ->where('leader_type', 'Dosen')
-                        ->where('leader_id', $dosenId)
-                        ->whereNull('deleted_at')
-                        ->value('project_leader_id');
-                    $assignedTo = $projectLeaderId;
-                } else {
-                    $projectMemberDosenId = DB::table('t_project_member_dosen')
-                        ->where('proyek_id', $request->proyek_id)
-                        ->where('dosen_id', $dosenId)
-                        ->whereNull('deleted_at')
-                        ->value('project_member_dosen_id');
-                    $assignedTo = $projectMemberDosenId;
-                }
-                
-                $convertEmptyToNull = function($value) {
-                    return empty($value) ? null : $value;
-                };
-                
-                foreach ($progresData as $index => $progres) {
-                    // Validate each progres item dates
-                    $tempRequest = new Request($progres);
-                    $tempRequest->merge(['proyek_id' => $request->proyek_id]);
-                    
-                    if (isset($progres['status_progres']) && $progres['status_progres'] === 'In Progress') {
-                        $dateValidation = $this->validateProgressDates($tempRequest, $request->proyek_id);
-                        if (!$dateValidation['success']) {
-                            $errors[] = "Error pada data ke-" . ($index + 1) . ": " . implode(', ', array_values($dateValidation['errors'])[0]);
-                            continue;
-                        }
-                    }
-                    
-                    // Generate UUID for each progres
-                    $progresId = (string) Str::uuid();
-                    
-                    try {
-                        // Insert data into t_progres_proyek table (auto-assign ke diri sendiri)
-                        DB::table('t_progres_proyek')->insert([
-                            'progres_proyek_id' => $progresId,
-                            'proyek_id' => $request->proyek_id,
-                            'project_leader_id' => $projectLeaderId,
-                            'project_member_dosen_id' => $projectMemberDosenId,
-                            'project_member_profesional_id' => null,
-                            'project_member_mahasiswa_id' => null,
-                            'assigned_to' => $assignedTo,
-                            'nama_progres' => $progres['nama_progres'],
-                            'deskripsi_progres' => $progres['deskripsi_progres'] ?? null,
-                            'tanggal_mulai_progres' => $convertEmptyToNull($progres['tanggal_mulai_progres'] ?? null),
-                            'tanggal_selesai_progres' => $convertEmptyToNull($progres['tanggal_selesai_progres'] ?? null),
-                            'status_progres' => $progres['status_progres'],
-                            'persentase_progres' => $progres['persentase_progres'],
-                            'created_at' => Carbon::now(),
-                            'created_by' => $dosenId,
-                        ]);
-                        
-                        $insertedIds[] = $progresId;
-                        
-                    } catch (\Exception $e) {
-                        $errors[] = "Error pada data ke-" . ($index + 1) . ": " . $e->getMessage();
-                    }
-                }
-                
-                if (count($errors) > 0) {
-                    DB::rollBack();
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Gagal menambahkan beberapa data progres',
-                        'errors' => $errors
-                    ], 422);
-                }
-                
-                DB::commit();
-                
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Semua My Progres berhasil ditambahkan',
-                    'data' => [
-                        'inserted_ids' => $insertedIds
-                    ]
-                ]);
-            }
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    public function deleteDataProgresProyek($id)
-    {
-        try {
-            $dosenId = session('dosen_id');
-            
-            if (!$dosenId) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Data dosen tidak ditemukan'
-                ], 401);
-            }
-
-            // Check if progres exists
+            // Check if progres exists and user has access
             $progres = DB::table('t_progres_proyek')
-                ->where('progres_proyek_id', $id)
+                ->where('progres_proyek_id', $progresId)
                 ->whereNull('deleted_at')
                 ->first();
                 
@@ -1135,49 +657,80 @@ class DataProgresProyekDosenController extends Controller
                 ], 403);
             }
 
-            // Validasi hak delete
-            if (!$roleCheck['isLeader']) {
-                $dosenMemberId = DB::table('t_project_member_dosen')
-                    ->where('proyek_id', $progres->proyek_id)
-                    ->where('dosen_id', $dosenId)
-                    ->whereNull('deleted_at')
-                    ->value('project_member_dosen_id');
-                
-                if ($progres->project_member_dosen_id !== $dosenMemberId) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Anda hanya dapat menghapus progres yang ditugaskan kepada Anda'
-                    ], 403);
-                }
-                
-                if ($progres->created_by != $dosenId) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Anda tidak dapat menghapus progres yang dibuat oleh project leader atau koordinator'
-                    ], 403);
-                }
-            }
-            
-            // Soft delete the progres
-            DB::table('t_progres_proyek')
-                ->where('progres_proyek_id', $id)
-                ->update([
-                    'deleted_at' => Carbon::now(),
-                    'deleted_by' => $dosenId
-                ]);
+            $subProgres = DB::table('t_sub_progres_proyek')
+                ->where('progres_proyek_id', $progresId)
+                ->whereNull('deleted_at')
+                ->orderBy('created_at', 'asc')
+                ->get();
                 
             return response()->json([
                 'success' => true,
-                'message' => 'Data progres berhasil dihapus'
+                'data' => $subProgres
             ]);
             
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Terjadi kesalahan saat menghapus data: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan saat mengambil data detail progres: ' . $e->getMessage()
             ], 500);
         }
     }
+
+    private function updateSubProgresData($progresId, $subProgresData)
+    {
+        // Get existing sub progres
+        $existingSubProgres = DB::table('t_sub_progres_proyek')
+            ->where('progres_proyek_id', $progresId)
+            ->whereNull('deleted_at')
+            ->pluck('sub_progres_proyek_id')
+            ->toArray();
+        
+        $processedIds = [];
+        
+        // Process each sub progres
+        foreach ($subProgresData as $subProgres) {
+            if (isset($subProgres['sub_progres_proyek_id']) && !str_starts_with($subProgres['temp_id'] ?? '', 'temp_')) {
+                // Update existing
+                $subProgresId = $subProgres['sub_progres_proyek_id'];
+                DB::table('t_sub_progres_proyek')
+                    ->where('sub_progres_proyek_id', $subProgresId)
+                    ->update([
+                        'nama_sub_progres' => $subProgres['nama_sub_progres'],
+                        'deskripsi_sub_progres' => $subProgres['deskripsi_sub_progres'] ?? null,
+                        'persentase_sub_progres' => intval($subProgres['persentase_sub_progres']),
+                        'updated_at' => Carbon::now(),
+                        'updated_by' => session('dosen_id')
+                    ]);
+                $processedIds[] = $subProgresId;
+            } else {
+                // Create new
+                $subProgresId = (string) Str::uuid();
+                DB::table('t_sub_progres_proyek')->insert([
+                    'sub_progres_proyek_id' => $subProgresId,
+                    'progres_proyek_id' => $progresId,
+                    'nama_sub_progres' => $subProgres['nama_sub_progres'],
+                    'deskripsi_sub_progres' => $subProgres['deskripsi_sub_progres'] ?? null,
+                    'persentase_sub_progres' => intval($subProgres['persentase_sub_progres']),
+                    'created_at' => Carbon::now(),
+                    'created_by' => session('dosen_id')
+                ]);
+                $processedIds[] = $subProgresId;
+            }
+        }
+        
+        // Soft delete removed sub progres
+        $toDelete = array_diff($existingSubProgres, $processedIds);
+        if (!empty($toDelete)) {
+            DB::table('t_sub_progres_proyek')
+                ->whereIn('sub_progres_proyek_id', $toDelete)
+                ->update([
+                    'deleted_at' => Carbon::now(),
+                    'deleted_by' => session('dosen_id')
+                ]);
+        }
+    }
+
+    // =================== ENHANCED UPDATE METHOD ===================
 
     public function updateProgresProyek($id, Request $request)
     {
@@ -1214,7 +767,7 @@ class DataProgresProyekDosenController extends Controller
                 ], 403);
             }
 
-            // Get current dosen member ID and leader ID
+            // Enhanced permission checking
             $currentDosenMemberId = null;
             $currentLeaderId = null;
             
@@ -1235,10 +788,18 @@ class DataProgresProyekDosenController extends Controller
                     ->value('project_leader_id');
             }
 
-            // Validasi hak edit
-            $canEditThisProgress = $roleCheck['isLeader'] || 
-                                ($progres->project_member_dosen_id === $currentDosenMemberId) ||
-                                ($progres->project_leader_id === $currentLeaderId);
+            // Check if user can edit this progress
+            $canEditThisProgress = false;
+            
+            if ($roleCheck['isLeader']) {
+                $canEditThisProgress = true;
+            } else {
+                // Member can edit only if assigned to them
+                if (($progres->project_member_dosen_id === $currentDosenMemberId) ||
+                    ($progres->project_leader_id === $currentLeaderId)) {
+                    $canEditThisProgress = true;
+                }
+            }
                                 
             if (!$canEditThisProgress) {
                 return response()->json([
@@ -1247,16 +808,17 @@ class DataProgresProyekDosenController extends Controller
                 ], 403);
             }
 
-            $isCreatedByCurrentUser = ($progres->created_by == $dosenId);
+            // Validate status consistency with sub progres
+            $statusValidation = $this->validateStatusConsistency($request, $id);
+            if (!$statusValidation['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validasi status gagal',
+                    'errors' => $statusValidation['errors']
+                ], 422);
+            }
 
-            $convertEmptyToNull = function($value) {
-                return empty($value) ? null : $value;
-            };
-
-            $tanggalMulaiToSave = null;
-            $tanggalSelesaiToSave = null;
-            
-            // Validasi tanggal berdasarkan status
+            // Validate dates
             $dateValidation = $this->validateProgressDates($request, $progres->proyek_id);
             if (!$dateValidation['success']) {
                 return response()->json([
@@ -1265,28 +827,8 @@ class DataProgresProyekDosenController extends Controller
                     'errors' => $dateValidation['errors']
                 ], 422);
             }
-            
-            if ($request->status_progres === 'In Progress') {
-                // get data tanggal dari request jika ada, atau convert ke null jika kosong
-                $tanggalMulaiToSave = $convertEmptyToNull($request->tanggal_mulai_progres);
-                $tanggalSelesaiToSave = $convertEmptyToNull($request->tanggal_selesai_progres);
-                
-            } else {
-                // untuk to do, get tanggal dari request jika ada, atau preserve tanggal lama
-                if (!empty($request->tanggal_mulai_progres)) {
-                    $tanggalMulaiToSave = $request->tanggal_mulai_progres;
-                } else {
-                    // tanggal yang sudah ada atau bisa null
-                    $tanggalMulaiToSave = $progres->tanggal_mulai_progres;
-                }
-                
-                if (!empty($request->tanggal_selesai_progres)) {
-                    $tanggalSelesaiToSave = $request->tanggal_selesai_progres;
-                } else {
-                    // tanggal yang sudah ada atau bisa null
-                    $tanggalSelesaiToSave = $progres->tanggal_selesai_progres;
-                }
-            }
+
+            $isCreatedByCurrentUser = ($progres->created_by == $dosenId);
 
             // Different validation rules based on role and creation status
             if ($roleCheck['isLeader']) {
@@ -1310,7 +852,7 @@ class DataProgresProyekDosenController extends Controller
                 ];
                 
                 if ($isCreatedByCurrentUser) {
-                    $rules['nama_progres'] = 'nullable|string|max:255';
+                    $rules['nama_progres'] = 'required|string|max:255';
                 }
                 
                 $validator = Validator::make($request->all(), $rules);
@@ -1324,71 +866,29 @@ class DataProgresProyekDosenController extends Controller
                 ], 422);
             }
 
-            // TAMBAHAN: Validasi tanggal dengan range proyek
-            $dateValidation = $this->validateProgressDates($request, $progres->proyek_id);
-            if (!$dateValidation['success']) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Validasi tanggal gagal',
-                    'errors' => $dateValidation['errors']
-                ], 422);
-            }
-
-            // Prepare update data based on role and creation status
+            // Prepare update data based on role
             $updateData = [
+                'status_progres' => $request->status_progres,
+                'persentase_progres' => $request->persentase_progres,
+                'deskripsi_progres' => $request->deskripsi_progres,
                 'updated_at' => Carbon::now(),
                 'updated_by' => $dosenId
             ];
             
-            $convertEmptyToNull = function($value) {
-                return empty($value) ? null : $value;
-            };
-            
-            if ($roleCheck['isLeader']) {
-                // Leader bisa update semua field
+            // Add name if allowed
+            if ($roleCheck['isLeader'] || $isCreatedByCurrentUser) {
                 $updateData['nama_progres'] = $request->nama_progres;
-                $updateData['status_progres'] = $request->status_progres;
-                $updateData['persentase_progres'] = $request->persentase_progres;
-                $updateData['deskripsi_progres'] = $request->deskripsi_progres;
-                $updateData['tanggal_mulai_progres'] = $tanggalMulaiToSave;
-                $updateData['tanggal_selesai_progres'] = $tanggalSelesaiToSave;
-                
-                // Handle assignment
-                $assignedTo = $request->input('assigned_to');
-                $updateData['project_leader_id'] = null;
-                $updateData['project_member_dosen_id'] = null;
-                $updateData['project_member_profesional_id'] = null;
-                $updateData['project_member_mahasiswa_id'] = null;
-                
-                if ($request->has('assigned_type') && !empty($assignedTo)) {
-                    switch ($request->assigned_type) {
-                        case 'leader':
-                            $updateData['project_leader_id'] = $assignedTo;
-                            break;
-                        case 'dosen':
-                            $updateData['project_member_dosen_id'] = $assignedTo;
-                            break;
-                        case 'profesional':
-                            $updateData['project_member_profesional_id'] = $assignedTo;
-                            break;
-                        case 'mahasiswa':
-                            $updateData['project_member_mahasiswa_id'] = $assignedTo;
-                            break;
-                    }
-                }
-                $updateData['assigned_to'] = $assignedTo;
-                
-            } else {
-                // Member bisa update field yang diizinkan
-                if ($isCreatedByCurrentUser && $request->has('nama_progres')) {
-                    $updateData['nama_progres'] = $request->nama_progres;
-                }
-                
-                $updateData['status_progres'] = $request->status_progres;
-                $updateData['persentase_progres'] = $request->persentase_progres;
-                $updateData['deskripsi_progres'] = $request->deskripsi_progres;
-                $updateData['tanggal_mulai_progres'] = $tanggalMulaiToSave;
-                $updateData['tanggal_selesai_progres'] = $tanggalSelesaiToSave;
+            }
+            
+            // Handle dates
+            $dateData = $this->prepareDateData($request, $progres);
+            $updateData = array_merge($updateData, $dateData);
+            
+            // Handle assignment (only for leaders)
+            if ($roleCheck['isLeader']) {
+                $assignmentData = $this->prepareAssignmentData($request);
+                $updateData = array_merge($updateData, $assignmentData);
+                $updateData['assigned_to'] = $request->assigned_to;
             }
             
             // Update the record
@@ -1412,6 +912,191 @@ class DataProgresProyekDosenController extends Controller
         }
     }
 
+    public function updateWithSubProgres($id, Request $request)
+    {
+        try {
+            $dosenId = session('dosen_id');
+            
+            if (!$dosenId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data dosen tidak ditemukan'
+                ], 401);
+            }
+
+            DB::beginTransaction();
+            
+            // Validate sub progres data
+            $subProgresData = json_decode($request->input('sub_progres_data'), true);
+            if (!is_array($subProgresData)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data detail progres tidak valid'
+                ], 422);
+            }
+            
+            // Validate each sub progres
+            foreach ($subProgresData as $index => $subProgres) {
+                if (empty($subProgres['nama_sub_progres'])) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Nama detail progres ke-" . ($index + 1) . " tidak boleh kosong"
+                    ], 422);
+                }
+                
+                $persentase = intval($subProgres['persentase_sub_progres'] ?? 0);
+                if ($persentase < 0 || $persentase > 100) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Persentase detail progres ke-" . ($index + 1) . " harus antara 0-100%"
+                    ], 422);
+                }
+            }
+            
+            // Calculate total percentage and validate
+            $totalPersentase = collect($subProgresData)->sum('persentase_sub_progres');
+            if ($totalPersentase > 100) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => "Total persentase detail progres ({$totalPersentase}%) tidak boleh melebihi 100%"
+                ], 422);
+            }
+            
+            // Update main percentage to match sub progres total
+            $request->merge(['persentase_progres' => $totalPersentase]);
+            
+            // Update main progres
+            $updateResult = $this->updateProgresProyek($id, $request);
+            if (!$updateResult->getData()->success) {
+                DB::rollBack();
+                return $updateResult;
+            }
+            
+            // Handle sub progres
+            $this->updateSubProgresData($id, $subProgresData);
+            
+            DB::commit();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Data progres dan detail progres berhasil diperbarui'
+            ]);
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat memperbarui data: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    // =================== ENHANCED DELETE METHOD ===================
+
+    public function deleteDataProgresProyek($id)
+    {
+        try {
+            $dosenId = session('dosen_id');
+            
+            if (!$dosenId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data dosen tidak ditemukan'
+                ], 401);
+            }
+
+            DB::beginTransaction();
+
+            // Check if progres exists
+            $progres = DB::table('t_progres_proyek')
+                ->where('progres_proyek_id', $id)
+                ->whereNull('deleted_at')
+                ->first();
+                
+            if (!$progres) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data progres tidak ditemukan'
+                ], 404);
+            }
+
+            // Check role dosen dalam proyek
+            $roleCheck = $this->checkDosenRole($progres->proyek_id, $dosenId);
+            
+            if (!$roleCheck['isLeader'] && !$roleCheck['isMember']) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses ke proyek ini'
+                ], 403);
+            }
+
+            // Enhanced delete permission checking
+            $canDelete = false;
+            
+            if ($roleCheck['isLeader']) {
+                $canDelete = true; // Leader can delete any progress
+            } else {
+                // Member can only delete if it's assigned to them AND they created it
+                $currentDosenMemberId = DB::table('t_project_member_dosen')
+                    ->where('proyek_id', $progres->proyek_id)
+                    ->where('dosen_id', $dosenId)
+                    ->whereNull('deleted_at')
+                    ->value('project_member_dosen_id');
+                
+                if ($progres->project_member_dosen_id === $currentDosenMemberId && 
+                    $progres->created_by == $dosenId) {
+                    $canDelete = true;
+                }
+            }
+            
+            if (!$canDelete) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak untuk menghapus progres ini'
+                ], 403);
+            }
+            
+            // Soft delete sub progres first
+            DB::table('t_sub_progres_proyek')
+                ->where('progres_proyek_id', $id)
+                ->whereNull('deleted_at')
+                ->update([
+                    'deleted_at' => Carbon::now(),
+                    'deleted_by' => $dosenId
+                ]);
+                
+            // Soft delete main progres
+            DB::table('t_progres_proyek')
+                ->where('progres_proyek_id', $id)
+                ->update([
+                    'deleted_at' => Carbon::now(),
+                    'deleted_by' => $dosenId
+                ]);
+                
+            DB::commit();
+                
+            return response()->json([
+                'success' => true,
+                'message' => 'Data progres dan detail progres berhasil dihapus'
+            ]);
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat menghapus data: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    // =================== ENHANCED GET DETAIL METHOD ===================
 
     public function getProgresDetail($id, Request $request = null)
     {
@@ -1448,7 +1133,7 @@ class DataProgresProyekDosenController extends Controller
                 ], 403);
             }
 
-            // Get current dosen member ID and leader ID for permission checking
+            // Get current user IDs for permission checking
             $currentDosenMemberId = null;
             $currentLeaderId = null;
             
@@ -1469,179 +1154,45 @@ class DataProgresProyekDosenController extends Controller
                     ->value('project_leader_id');
             }
             
-            // Get assigned name based on the assignment
-            $assignedName = 'Tidak ditugaskan';
-            $assignedType = null;
+            // Get assigned details
+            $assignedName = $this->getAssignedName($progres);
+            $assignedType = $this->getAssignedType($progres);
             
-            if (!empty($progres->project_leader_id)) {
-                $leader = DB::table('t_project_leader')
-                    ->where('project_leader_id', $progres->project_leader_id)
-                    ->whereNull('deleted_at')
-                    ->first();
-                    
-                if ($leader) {
-                    if ($leader->leader_type === 'Dosen') {
-                        $leaderDetail = DB::table('d_dosen')
-                            ->where('dosen_id', $leader->leader_id)
-                            ->first();
-                        $assignedName = $leaderDetail ? $leaderDetail->nama_dosen : 'Project Leader';
-                    } else if ($leader->leader_type === 'Profesional') {
-                        $leaderDetail = DB::table('d_profesional')
-                            ->where('profesional_id', $leader->leader_id)
-                            ->first();
-                        $assignedName = $leaderDetail ? $leaderDetail->nama_profesional : 'Project Leader';
-                    }
-                    $assignedType = 'leader';
-                }
-            } 
-            else if (!empty($progres->project_member_dosen_id)) {
-                $dosen = DB::table('t_project_member_dosen')
-                    ->join('d_dosen', 't_project_member_dosen.dosen_id', '=', 'd_dosen.dosen_id')
-                    ->where('t_project_member_dosen.project_member_dosen_id', $progres->project_member_dosen_id)
-                    ->select('d_dosen.nama_dosen')
-                    ->first();
-                
-                $assignedName = $dosen ? $dosen->nama_dosen : 'Unknown Dosen';
-                $assignedType = 'dosen';
-            } 
-            else if (!empty($progres->project_member_profesional_id)) {
-                $profesional = DB::table('t_project_member_profesional')
-                    ->join('d_profesional', 't_project_member_profesional.profesional_id', '=', 'd_profesional.profesional_id')
-                    ->where('t_project_member_profesional.project_member_profesional_id', $progres->project_member_profesional_id)
-                    ->select('d_profesional.nama_profesional')
-                    ->first();
-                
-                $assignedName = $profesional ? $profesional->nama_profesional : 'Unknown Profesional';
-                $assignedType = 'profesional';
-            } 
-            else if (!empty($progres->project_member_mahasiswa_id)) {
-                $mahasiswa = DB::table('t_project_member_mahasiswa')
-                    ->join('d_mahasiswa', 't_project_member_mahasiswa.mahasiswa_id', '=', 'd_mahasiswa.mahasiswa_id')
-                    ->where('t_project_member_mahasiswa.project_member_mahasiswa_id', $progres->project_member_mahasiswa_id)
-                    ->select('d_mahasiswa.nama_mahasiswa')
-                    ->first();
-                
-                $assignedName = $mahasiswa ? $mahasiswa->nama_mahasiswa : 'Unknown Mahasiswa';
-                $assignedType = 'mahasiswa';
-            }
-            
-            // Determine progress creation status
+            // Determine permissions
             $isCreatedByCurrentUser = ($progres->created_by == $dosenId);
             $isAssignedAsLeader = (!empty($progres->project_leader_id) && $progres->project_leader_id === $currentLeaderId);
             $isAssignedAsMember = (!empty($progres->project_member_dosen_id) && $progres->project_member_dosen_id === $currentDosenMemberId);
             $isAssigned = $isAssignedAsLeader || $isAssignedAsMember;
             
-            // DETEKSI MY PROGRES - Multiple criteria untuk menentukan apakah ini My Progres
-            $isMyProgres = false;
-            
-            // Cara 1: Deteksi berdasarkan parameter request (dari frontend)
-            if ($request && $request->has('is_my_progres')) {
-                $isMyProgres = (bool)$request->input('is_my_progres');
-            }
-            
-            // Cara 2: Deteksi berdasarkan logika My Progres (created BY user OR assigned TO user)
-            if (!$isMyProgres) {
-                $isMyProgres = $isCreatedByCurrentUser || $isAssigned;
-            }
-            
-            // Cara 3: Deteksi berdasarkan URL atau referer (backup detection)
-            if (!$isMyProgres && $request) {
-                $referer = $request->header('referer', '');
-                $isMyProgres = (strpos($referer, 'my-progres') !== false) || 
-                            (strpos($referer, '#my-progres-proyek-section') !== false);
-            }
-            
-            // Cara 4: Deteksi berdasarkan context khusus My Progres
-            if (!$isMyProgres) {
-                // Jika progres dibuat oleh user DAN ditugaskan kepada user yang sama
-                if ($isCreatedByCurrentUser && $isAssigned) {
-                    $isMyProgres = true;
-                }
-                
-                // Atau jika progres hanya ditugaskan kepada user (assigned progress)
-                if (!$isCreatedByCurrentUser && $isAssigned) {
-                    $isMyProgres = true;
-                }
-            }
-            
-            // Determine progress type (untuk logging dan debugging)
-            $progressType = 'unknown';
-            if ($isCreatedByCurrentUser && $isAssigned) {
-                $progressType = 'created_and_assigned';
-            } elseif ($isCreatedByCurrentUser && !$isAssigned) {
-                $progressType = 'created';
-            } elseif (!$isCreatedByCurrentUser && $isAssigned) {
-                $progressType = 'assigned';
-            }
-            
             $canEditThisProgress = false;
+            $canDeleteThisProgress = false;
+            $editableFields = [];
+            $userRole = $roleCheck['isLeader'] ? 'leader' : 'member';
+            $viewMode = 'readonly';
             
             if ($roleCheck['isLeader']) {
                 $canEditThisProgress = true;
-            } else {
-                if (!empty($progres->project_member_dosen_id) && $progres->project_member_dosen_id === $currentDosenMemberId) {
-                    $canEditThisProgress = true;
-                } elseif (!empty($progres->project_leader_id) && !empty($currentLeaderId) && $progres->project_leader_id === $currentLeaderId) {
-                    $canEditThisProgress = true;
-                }
-            }
-
-            $canDeleteThisProgress = false;
-            $deleteReason = '';
-            
-            if ($roleCheck['isLeader']) {
-                if ($isMyProgres) {
-                    if ($isCreatedByCurrentUser) {
-                        $canDeleteThisProgress = true;
-                        $deleteReason = 'created_by_leader_in_my_progres';
-                    } else {
-                        $canDeleteThisProgress = false;
-                        $deleteReason = 'assigned_from_coordinator_in_my_progres';
-                    }
+                $viewMode = 'edit';
+                
+                // Leader can delete everything EXCEPT tasks assigned to themselves
+                if ($isAssigned) {
+                    $canDeleteThisProgress = false; 
                 } else {
-                    $canDeleteThisProgress = true;
-                    $deleteReason = 'leader_full_access';
+                    $canDeleteThisProgress = true;  
                 }
             } else {
-                if ($canEditThisProgress && ($progres->created_by == $dosenId)) {
-                    $canDeleteThisProgress = true;
-                    $deleteReason = 'created_by_member';
-                } else {
-                    $canDeleteThisProgress = false;
-                    $deleteReason = 'not_creator_member_or_not_assigned';
-                }
+                $canEditThisProgress = false;
+                $canDeleteThisProgress = false;
+                $viewMode = 'readonly';
+                $editableFields = []; 
             }
             
-            $editableFields = [];
-            if ($roleCheck['isLeader']) {
-                // ✅ SPECIAL CASE: Jika ini My Progres dan user adalah Leader
-                if ($isMyProgres) {
-                    // Leader di My Progres TIDAK bisa edit assignment fields
-                    $editableFields = ['nama_progres', 'status_progres', 'persentase_progres', 'deskripsi_progres', 'tanggal_mulai_progres', 'tanggal_selesai_progres'];
-                    // TIDAK termasuk: 'assigned_type', 'assigned_to'
-                } else {
-                    // Leader di regular progres bisa edit semua field termasuk assignment
-                    $editableFields = ['nama_progres', 'status_progres', 'persentase_progres', 'deskripsi_progres', 'tanggal_mulai_progres', 'tanggal_selesai_progres', 'assigned_type', 'assigned_to'];
-                }
-            } else if ($canEditThisProgress) {
-                if ($isCreatedByCurrentUser) {
-                    // Jika dia yang buat progres, bisa edit nama dan tanggal
-                    $editableFields = ['nama_progres', 'status_progres', 'persentase_progres', 'deskripsi_progres', 'tanggal_mulai_progres', 'tanggal_selesai_progres'];
-                } else {
-                    // Jika hanya ditugaskan (bukan dia yang buat), tidak bisa edit nama
-                    $editableFields = ['status_progres', 'persentase_progres', 'deskripsi_progres', 'tanggal_mulai_progres', 'tanggal_selesai_progres'];
-                }
-                // Member NEVER bisa edit assignment fields (baik regular maupun my progres)
-            } else {
-                $editableFields = [];
-            }
-            
-            // ✅ TAMBAHKAN project data untuk validasi tanggal di frontend
+            // Get project data for date validation
             $proyekData = DB::table('m_proyek')
                 ->where('proyek_id', $progres->proyek_id)
                 ->select('proyek_id', 'nama_proyek', 'tanggal_mulai', 'tanggal_selesai')
                 ->first();
-                        
+            
             $responseData = [
                 'progres_proyek_id' => $progres->progres_proyek_id,
                 'proyek_id' => $progres->proyek_id,
@@ -1663,16 +1214,16 @@ class DataProgresProyekDosenController extends Controller
                 'success' => true,
                 'isLeader' => $roleCheck['isLeader'],
                 'isMember' => $roleCheck['isMember'],
+                'userRole' => $userRole, 
                 'canEdit' => $canEditThisProgress,
                 'canDelete' => $canDeleteThisProgress,
-                'deleteReason' => $deleteReason,
                 'editableFields' => $editableFields,
-                'isCreatedByCurrentUser' => $isCreatedByCurrentUser, 
-                'isMyProgres' => $isMyProgres,
-                'progressType' => $progressType,
-                'isAssignedFromCoordinator' => !$isCreatedByCurrentUser && $isAssigned,
-                'proyek' => $proyekData, 
-                'data'=> $responseData
+                'viewMode' => $viewMode,
+                'isCreatedByCurrentUser' => $isCreatedByCurrentUser,
+                'isAssignedToCurrentUser' => $isAssigned,
+                'isAssignedFromCoordinator' => !$isCreatedByCurrentUser && $isAssigned, 
+                'proyek' => $proyekData,
+                'data' => $responseData
             ]);
             
         } catch (\Exception $e) {
@@ -1681,5 +1232,221 @@ class DataProgresProyekDosenController extends Controller
                 'message' => 'Terjadi kesalahan saat mengambil data progres: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function getAssignedType($progres)
+    {
+        if (!empty($progres->project_leader_id)) {
+            return 'leader';
+        } elseif (!empty($progres->project_member_dosen_id)) {
+            return 'dosen';
+        } elseif (!empty($progres->project_member_profesional_id)) {
+            return 'profesional';
+        } elseif (!empty($progres->project_member_mahasiswa_id)) {
+            return 'mahasiswa';
+        }
+        return null;
+    }
+
+    private function getAssignedToValue($progres)
+    {
+        if (!empty($progres->project_leader_id)) {
+            return $progres->project_leader_id;
+        } elseif (!empty($progres->project_member_dosen_id)) {
+            return $progres->project_member_dosen_id;
+        } elseif (!empty($progres->project_member_profesional_id)) {
+            return $progres->project_member_profesional_id;
+        } elseif (!empty($progres->project_member_mahasiswa_id)) {
+            return $progres->project_member_mahasiswa_id;
+        }
+        return null;
+    }
+
+    public function storeProgresProyek(Request $request)
+    {
+        // Enhanced store method with sub progres support
+        try {
+            $dosenId = session('dosen_id');
+            
+            if (!$dosenId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data dosen tidak ditemukan'
+                ], 401);
+            }
+
+            // Check role and validate status consistency
+            $roleCheck = $this->checkDosenRole($request->proyek_id, $dosenId);
+            
+            if (!$roleCheck['isLeader'] && !$roleCheck['isMember']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses untuk menambah progres di proyek ini'
+                ], 403);
+            }
+
+
+            // Check if single or multiple progres entries
+            $isSingle = $request->input('is_single', 1);
+            
+            if ($isSingle == 1) {
+                return $this->storeSingleProgres($request);
+            } else {
+                return $this->storeMultipleProgres($request);
+            }
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    private function storeSingleProgres(Request $request)
+    {
+        // Validate single progres entry
+        $validator = Validator::make($request->all(), [
+            'proyek_id' => 'required|string|exists:m_proyek,proyek_id',
+            'nama_progres' => 'required|string|max:255',
+            'deskripsi_progres' => 'nullable|string',
+            'status_progres' => 'required|in:To Do,In Progress,Done',
+            'tanggal_mulai_progres' => 'nullable|date',
+            'tanggal_selesai_progres' => 'nullable|date',
+            'persentase_progres' => 'required|integer|min:0|max:100',
+            'assigned_type' => 'nullable|in:leader,dosen,profesional,mahasiswa',
+            'assigned_to' => 'nullable|string',
+        ]);
+        
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+        
+        // Validate status consistency
+        $statusValidation = $this->validateStatusConsistency($request);
+        if (!$statusValidation['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi status gagal',
+                'errors' => $statusValidation['errors']
+            ], 422);
+        }
+        
+        // Validate dates
+        $dateValidation = $this->validateProgressDates($request, $request->proyek_id);
+        if (!$dateValidation['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi tanggal gagal',
+                'errors' => $dateValidation['errors']
+            ], 422);
+        }
+        
+        // Generate UUID and prepare data
+        $progresId = (string) Str::uuid();
+        $assignmentData = $this->prepareAssignmentData($request);
+        $dateData = $this->prepareDateData($request);
+        
+        // Insert data
+        DB::table('t_progres_proyek')->insert(array_merge([
+            'progres_proyek_id' => $progresId,
+            'proyek_id' => $request->proyek_id,
+            'assigned_to' => $request->assigned_to,
+            'nama_progres' => $request->nama_progres,
+            'deskripsi_progres' => $request->deskripsi_progres,
+            'status_progres' => $request->status_progres,
+            'persentase_progres' => $request->persentase_progres,
+            'created_at' => Carbon::now(),
+            'created_by' => auth()->id(),
+        ], $assignmentData, $dateData));
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Data progres berhasil ditambahkan',
+            'data' => ['progres_id' => $progresId]
+        ]);
+    }
+
+    private function storeMultipleProgres(Request $request)
+    {
+        $progresData = json_decode($request->input('progres_data'), true);
+        
+        if (empty($progresData) || !is_array($progresData)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data progres tidak valid'
+            ], 422);
+        }
+        
+        $insertedIds = [];
+        $errors = [];
+        
+        DB::beginTransaction();
+        
+        foreach ($progresData as $index => $progres) {
+            // Create mock request for validation
+            $mockRequest = new Request($progres);
+            $mockRequest->merge(['proyek_id' => $request->proyek_id]);
+            
+            // Validate status consistency
+            $statusValidation = $this->validateStatusConsistency($mockRequest);
+            if (!$statusValidation['success']) {
+                $errors[] = "Error pada data ke-" . ($index + 1) . ": " . json_encode($statusValidation['errors']);
+                continue;
+            }
+            
+            // Validate dates
+            $dateValidation = $this->validateProgressDates($mockRequest, $request->proyek_id);
+            if (!$dateValidation['success']) {
+                $errors[] = "Error pada data ke-" . ($index + 1) . ": " . json_encode($dateValidation['errors']);
+                continue;
+            }
+            
+            try {
+                // Generate UUID and prepare data
+                $progresId = (string) Str::uuid();
+                $assignmentData = $this->prepareAssignmentData($mockRequest);
+                $dateData = $this->prepareDateData($mockRequest);
+                
+                // Insert data
+                DB::table('t_progres_proyek')->insert(array_merge([
+                    'progres_proyek_id' => $progresId,
+                    'proyek_id' => $request->proyek_id,
+                    'assigned_to' => $progres['assigned_to'] ?? null,
+                    'nama_progres' => $progres['nama_progres'],
+                    'deskripsi_progres' => $progres['deskripsi_progres'] ?? null,
+                    'status_progres' => $progres['status_progres'],
+                    'persentase_progres' => $progres['persentase_progres'],
+                    'created_at' => Carbon::now(),
+                    'created_by' => auth()->id(),
+                ], $assignmentData, $dateData));
+                
+                $insertedIds[] = $progresId;
+                
+            } catch (\Exception $e) {
+                $errors[] = "Error pada data ke-" . ($index + 1) . ": " . $e->getMessage();
+            }
+        }
+        
+        if (count($errors) > 0) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menambahkan beberapa data progres',
+                'errors' => $errors
+            ], 422);
+        }
+        
+        DB::commit();
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Semua data progres berhasil ditambahkan',
+            'data' => ['inserted_ids' => $insertedIds]
+        ]);
     }
 }

@@ -50,7 +50,7 @@
                     </a>
                 </li>
                 <li class="has-nested-submenu">
-                    <a href="{{ route('profesional.dataKeluarKeuanganProyek') }}" class="submenu-item {{ request()->routeIs('profesional.dataKeluarKeuanganProyek')  || request()->routeIs('profesional.dataKeluarKeuanganProyek') || request()->routeIs('profesional.detailDataKeluarKeuanganProyek') ? 'active' : '' }}">
+                    <a href="{{ route('profesional.dataKeluarKeuanganProyek') }}" class="submenu-item {{ request()->routeIs('profesional.dataKeluarKeuanganProyek')  || request()->routeIs('profesional.dataKeluarKeuanganProyek') || request()->routeIs('profesional.detailDataKeluarKeuanganProyek') | request()->routeIs('profesional.noKeuanganAccess')? 'active' : '' }}">
                         <span class="submenu-text">Laporan Keuangan</span>
                     </a>
                 </li>

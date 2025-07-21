@@ -31,7 +31,8 @@
                     <div class="mb-3 row align-items-center">
                         <label for="nama_proyek" class="col-md-3 col-form-label">Nama Proyek <span class="text-danger">*</span></label>
                         <div class="col-md-9">
-                            <input type="text" class="form-control form-selection" id="nama_proyek" name="nama_proyek" value="{{ $proyek->nama_proyek }}" required>
+                            <input type="text" class="form-control form-selection" id="nama_proyek" name="nama_proyek" value="{{ $proyek->nama_proyek }}" required maxlength="255">
+                            <div class="field-error" id="nama_proyek_error" style="display: none;"></div>
                         </div>
                     </div>
 
@@ -60,20 +61,26 @@
                         </select>
                         </div>
                     </div>
-
+                    
                     <!-- Tanggal Mulai -->
                     <div class="mb-3 row align-items-center">
-                        <label for="tanggal_mulai" class="col-md-3 col-form-label">Tanggal Mulai <span class="text-danger">*</span></label>
+                        <label for="tanggal_mulai" class="col-md-3 col-form-label">
+                            Tanggal Mulai <span class="text-danger">*</span>
+                        </label>
                         <div class="col-md-9">
                             <input type="date" class="form-control form-selection" id="tanggal_mulai" name="tanggal_mulai" value="{{ $proyek->tanggal_mulai }}" required>
+                            <div class="field-error" id="tanggal_mulai_error" style="display: none;"></div>
                         </div>
                     </div>
 
                     <!-- Tanggal Selesai -->
                     <div class="mb-3 row align-items-center">
-                        <label for="tanggal_selesai" class="col-md-3 col-form-label">Tanggal Selesai <span class="text-danger">*</span></label>
+                        <label for="tanggal_selesai" class="col-md-3 col-form-label">
+                            Tanggal Selesai <span class="text-danger">*</span>
+                        </label>
                         <div class="col-md-9">
                             <input type="date" class="form-control form-selection" id="tanggal_selesai" name="tanggal_selesai" value="{{ $proyek->tanggal_selesai }}" required>
+                            <div class="field-error" id="tanggal_selesai_error" style="display: none;"></div>
                         </div>
                     </div>
 
@@ -83,16 +90,76 @@
                         <div class="col-md-9">
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="text" class="form-control form-selection" id="dana_pendanaan" name="dana_pendanaan" value="{{ number_format($proyek->dana_pendanaan, 0, ',', '.') }}" required>
+                                <input type="text" class="form-control form-selection currency-format" id="dana_pendanaan" name="dana_pendanaan" value="{{ number_format($proyek->dana_pendanaan, 0, ',', '.') }}" required>
                             </div>
-                        </div>    
+                            <div class="field-error" id="dana_pendanaan_error" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Honorarium Section with Percentage Display -->
+                    <div class="mb-3 row align-items-center">
+                        <label class="col-md-3 col-form-label">Honorarium</label>
+                        <div class="col-md-9">
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="honorarium_dosen" class="form-label">Dosen</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">Rp</span>
+                                        <input type="text" class="form-control form-selection currency-format" id="honorarium_dosen" name="honorarium_dosen" value="{{ $proyek->honorarium_dosen ? number_format($proyek->honorarium_dosen, 0, ',', '.') : '0' }}">
+                                    </div>
+                                    <div class="percentage-display text-success" id="dosen_percentage">0% dari total dana</div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="honorarium_profesional" class="form-label">Profesional</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">Rp</span>
+                                        <input type="text" class="form-control form-selection currency-format" id="honorarium_profesional" name="honorarium_profesional" value="{{ $proyek->honorarium_profesional ? number_format($proyek->honorarium_profesional, 0, ',', '.') : '0' }}">
+                                    </div>
+                                    <div class="percentage-display text-success" id="profesional_percentage">0% dari total dana</div>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="honorarium_mahasiswa" class="form-label">Mahasiswa</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">Rp</span>
+                                        <input type="text" class="form-control form-selection currency-format" id="honorarium_mahasiswa" name="honorarium_mahasiswa" value="{{ $proyek->honorarium_mahasiswa ? number_format($proyek->honorarium_mahasiswa, 0, ',', '.') : '0' }}">
+                                    </div>
+                                    <div class="percentage-display text-success" id="mahasiswa_percentage">0% dari total dana</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <!-- Link GitHub -->
+                    <div class="mb-3 row align-items-center">
+                        <label for="link_github" class="col-md-3 col-form-label">
+                            Repo Sistem
+                        </label>
+                        <div class="col-md-9">
+                            <input type="url" class="form-control form-selection" id="link_github" name="link_github" value="{{ $proyek->link_github }}" placeholder="https://github.com/username/repository">
+                            <div class="field-error" id="link_github_error" style="display: none;"></div>
+                             <small class="text-muted" style="font-size:12px;">Link repository untuk aplikasi yang dikembangkan. Bisa link repository pada Github</small>
+                        </div>
+                    </div>
+
+                    <!-- Link Google Drive -->
+                    <div class="mb-3 row align-items-center">
+                        <label for="link_drive" class="col-md-3 col-form-label">
+                            Repo Dokumen
+                        </label>
+                        <div class="col-md-9">
+                            <input type="url" class="form-control form-selection" id="link_drive" name="link_drive" value="{{ $proyek->link_drive }}" placeholder="https://drive.google.com/drive/folders/...">
+                            <div class="field-error" id="link_drive_error" style="display: none;"></div>
+                            <small class="text-muted" style="font-size:12px;">Link repository untuk dokumen proyek. Bisa link share folder pada Google Drive</small>
+                        </div>
                     </div>
 
                     <!-- Deskripsi Proyek -->
                     <div class="mb-3 row align-items-center">
                         <label for="deskripsi_proyek" class="col-md-3 col-form-label">Deskripsi Proyek</label>
                         <div class="col-md-9">
-                            <textarea class="form-control form-selection" id="deskripsi_proyek" name="deskripsi_proyek" rows="3">{{ $proyek->deskripsi_proyek }}</textarea>
+                            <textarea class="form-control form-selection" id="deskripsi_proyek" name="deskripsi_proyek" rows="3" maxlength="1000">{{ $proyek->deskripsi_proyek }}</textarea>
+                            <div class="field-error" id="deskripsi_proyek_error" style="display: none;"></div>
                         </div>
                     </div>
                 </div>
