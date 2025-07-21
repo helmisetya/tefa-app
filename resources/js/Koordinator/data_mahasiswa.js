@@ -708,17 +708,23 @@ function tambahMahasiswa() {
     const jenisKelaminMahasiswa = document.getElementById('jenis_kelamin_mahasiswa');
     const teleponMahasiswa = document.getElementById('telepon_mahasiswa');
     const profileImgMahasiswa = document.getElementById('profile_img_mahasiswa');
+    const kelasMahasiswa = document.getElementById('kelas_mahasiswa');
+    const angkatanMahasiswa = document.getElementById('angkatan_mahasiswa');
+    const programStudiMahasiswa = document.getElementById('program_studi_mahasiswa');
 
     // Error message elements 
-    const namaError = document.getElementById('nama_error');
-    const nimError = document.getElementById('nim_error');
-    const statusError = document.getElementById('status_akun_error');
-    const emailError = document.getElementById('email_error');
-    const passwordError = document.getElementById('password_error');
-    const tanggalLahirError = document.getElementById('tanggal_lahir_error');
-    const jenisKelaminError = document.getElementById('jenis_kelamin_error');
-    const teleponError = document.getElementById('telepon_error');
-    const profileImgError = document.getElementById('profile_img_error');
+    const namaError = document.getElementById('nama_mahasiswa_error');
+    const nimError = document.getElementById('nim_mahasiswa_error');
+    const statusError = document.getElementById('status_mahasiswa_akun_error');
+    const emailError = document.getElementById('email_mahasiswa_error');
+    const passwordError = document.getElementById('password_mahasiswa_error');
+    const tanggalLahirError = document.getElementById('tanggal_lahir_mahasiswa_error');
+    const jenisKelaminError = document.getElementById('jenis_kelamin_mahasiswa_error');
+    const teleponError = document.getElementById('telepon_mahasiswa_error');
+    const profileImgError = document.getElementById('profile_img_mahasiswa_error');
+    const kelasError = document.getElementById('kelas_mahasiswa_error');
+    const angkatanError = document.getElementById('angkatan_mahasiswa_error');
+    const programStudiError = document.getElementById('program_studi_mahasiswa_error');
 
     // Setup password toggle visibility if available
     setupPasswordToggle();
@@ -784,28 +790,34 @@ function tambahMahasiswa() {
         }
     }
 
-    // Add mahasiswa to the list
     function addMahasiswaToList() {
         // Generate a unique index for this mahasiswa
         const index = mahasiswaList.length;
         
-        // Create the mahasiswa object without the image first
+        // Create the mahasiswa object
         const mahasiswa = {
             nama_mahasiswa: namaMahasiswa.value.trim(),
             nim_mahasiswa: nimMahasiswa.value.trim(),
             status_akun_mahasiswa: statusMahasiswa.value,
             email_mahasiswa: emailMahasiswa.value.trim(),
-            password_mahasiswa: passwordMahasiswa.value || nimMahasiswa.value.trim(), // Use NIM as default password
+            password_mahasiswa: passwordMahasiswa.value || nimMahasiswa.value.trim(), 
             tanggal_lahir_mahasiswa: tanggalLahirMahasiswa.value,
             jenis_kelamin_mahasiswa: jenisKelaminMahasiswa.value || null,
             telepon_mahasiswa: teleponMahasiswa.value.trim(),
             has_profile_img: profileImgMahasiswa.files.length > 0,
-            profile_img_name: profileImgMahasiswa.files.length > 0 ? profileImgMahasiswa.files[0].name : ''
+            profile_img_name: profileImgMahasiswa.files.length > 0 ? profileImgMahasiswa.files[0].name : '',
+            kelas_mahasiswa: kelasMahasiswa.value.trim(),
+            angkatan_mahasiswa: angkatanMahasiswa.value.trim(),
+            program_studi_mahasiswa: programStudiMahasiswa.value.trim()
         };
         
         // Add to the list
         mahasiswaList.push(mahasiswa);
-        mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+        
+        // PERBAIKAN: Update JSON data dan is_single di sini juga
+        if (mahasiswaJsonData) {
+            mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+        }
         
         // Handle the image file if exists
         if (profileImgMahasiswa.files.length > 0) {
@@ -827,9 +839,11 @@ function tambahMahasiswa() {
         
         // Update the table
         updateMahasiswaTable();
+        console.log(`Added mahasiswa: ${mahasiswa.nama_mahasiswa} with index ${index}`);
+        console.log('Current mahasiswaList:', mahasiswaList);
     }
 
-    // Update the mahasiswa table display
+    // PERBAIKAN: Update the mahasiswa table display dengan kolom yang lebih lengkap
     function updateMahasiswaTable() {
         if (emptyRow) {
             emptyRow.remove();
@@ -849,10 +863,11 @@ function tambahMahasiswa() {
                 <td>${mahasiswa.nama_mahasiswa}</td>
                 <td>${mahasiswa.nim_mahasiswa}</td>
                 <td>${mahasiswa.email_mahasiswa}</td>
-                <td>${mahasiswa.status_akun_mahasiswa}</td>
                 <td>${photoInfo}</td>
                 <td>
-                    <button type="button" class="btn btn-sm btn-danger" data-index="${index}">Hapus</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-index="${index}" title="Hapus dari daftar">
+                        Hapus
+                    </button>
                 </td>
             `;
             
@@ -869,7 +884,11 @@ function tambahMahasiswa() {
                     
                     // Remove from the list
                     mahasiswaList.splice(idx, 1);
-                    mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+                    
+                    // PERBAIKAN: Update JSON data setelah hapus
+                    if (mahasiswaJsonData) {
+                        mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+                    }
                     
                     // Reindex remaining file inputs
                     const fileInputs = formTambahMahasiswa.querySelectorAll('input[data-mahasiswa-index]');
@@ -883,10 +902,15 @@ function tambahMahasiswa() {
                     
                     updateMahasiswaTable();
                     
+                    // PERBAIKAN: Reset is_single jika list kosong
                     if (mahasiswaList.length === 0) {
+                        if (isSingle) {
+                            isSingle.value = '1';
+                        }
+                        
                         daftarMahasiswa.innerHTML = `
                             <tr id="emptyRow">
-                                <td colspan="6" class="text-center">Belum ada mahasiswa yang ditambahkan ke daftar</td>
+                                <td colspan="8" class="text-center">Belum ada mahasiswa yang ditambahkan ke daftar</td>
                             </tr>
                         `;
                     }
@@ -895,6 +919,145 @@ function tambahMahasiswa() {
             
             daftarMahasiswa.appendChild(row);
         });
+        
+        // Update counter info
+        updateMahasiswaCounter();
+    }
+
+    async function validateFormForSingleSubmission() {
+        let isValid = true;
+        resetErrorMessages();
+        
+        // Validate required fields
+        const requiredFields = [
+            { input: namaMahasiswa, error: namaError, message: 'Nama mahasiswa wajib diisi' },
+            { input: nimMahasiswa, error: nimError, message: 'NIM wajib diisi' },
+            { input: emailMahasiswa, error: emailError, message: 'Email wajib diisi' },
+            { input: programStudiMahasiswa, error: programStudiError, message: 'Program studi wajib dipilih' },
+            { input: kelasMahasiswa, error: kelasError, message: 'Kelas wajib diisi' },
+            { input: angkatanMahasiswa, error: angkatanError, message: 'Tahun masuk wajib diisi' }
+        ];
+        
+        // Check required fields
+        requiredFields.forEach(field => {
+            if (field.input && !field.input.value.trim()) {
+                field.input.classList.add('is-invalid');
+                if (field.error) {
+                    field.error.textContent = field.message;
+                }
+                isValid = false;
+            }
+        });
+        
+        // Validate format
+        if (nimMahasiswa && nimMahasiswa.value.trim() && !validateNimFormat(nimMahasiswa)) {
+            isValid = false;
+        }
+        
+        if (emailMahasiswa && emailMahasiswa.value.trim() && !validateEmailFormat(emailMahasiswa)) {
+            isValid = false;
+        }
+        
+        // Validate angkatan format (4 digits)
+        if (angkatanMahasiswa && angkatanMahasiswa.value.trim()) {
+            const angkatanValue = angkatanMahasiswa.value.trim();
+            if (!/^\d{4}$/.test(angkatanValue)) {
+                angkatanMahasiswa.classList.add('is-invalid');
+                if (angkatanError) {
+                    angkatanError.textContent = 'Tahun masuk harus berupa 4 digit angka';
+                }
+                isValid = false;
+            }
+        }
+        
+        // Check database duplicates only if format validation passes
+        if (isValid) {
+            const currentNim = nimMahasiswa.value.trim();
+            const currentEmail = emailMahasiswa.value.trim();
+            
+            try {
+                // Check NIM in database
+                const nimExistsInDb = await checkNimExistsAsync(currentNim);
+                if (nimExistsInDb) {
+                    nimMahasiswa.classList.add('is-invalid');
+                    if (nimError) {
+                        nimError.textContent = 'NIM sudah terdaftar dalam sistem.';
+                    }
+                    isValid = false;
+                }
+                
+                // Check email in database
+                const emailExistsInDb = await checkEmailExistsAsync(currentEmail);
+                if (emailExistsInDb) {
+                    emailMahasiswa.classList.add('is-invalid');
+                    if (emailError) {
+                        emailError.textContent = 'Email sudah terdaftar dalam sistem.';
+                    }
+                    isValid = false;
+                }
+            } catch (error) {
+                console.error('Error checking database:', error);
+                if (formError) {
+                    formError.textContent = 'Gagal memeriksa data. Silakan coba lagi.';
+                    formError.classList.remove('d-none');
+                }
+                isValid = false;
+            }
+        }
+        
+        // Show general error if validation fails
+        if (!isValid) {
+            if (formError) {
+                formError.textContent = "Mohon lengkapi semua field yang wajib diisi dengan benar.";
+                formError.classList.remove('d-none');
+            }
+            
+            // Focus on first invalid input
+            const firstInvalid = formTambahMahasiswa.querySelector('.is-invalid');
+            if (firstInvalid) {
+                firstInvalid.focus();
+            }
+        }
+        
+        return isValid;
+    }
+
+    // TAMBAHAN: Function untuk update counter
+    function updateMahasiswaCounter() {
+        const counterElement = document.getElementById('mahasiswa-counter');
+        if (counterElement && mahasiswaList.length > 0) {
+            counterElement.textContent = `${mahasiswaList.length} mahasiswa dalam daftar`;
+            counterElement.classList.remove('d-none');
+        } else if (counterElement) {
+            counterElement.classList.add('d-none');
+        }
+    }
+
+    // PERBAIKAN: Reset modal function yang lebih lengkap
+    function resetModal() {
+        clearForm();
+        resetErrorMessages();
+        mahasiswaList = [];
+        
+        if (mahasiswaJsonData) mahasiswaJsonData.value = '[]';
+        if (isSingle) isSingle.value = '1';
+        
+        // Remove all hidden file inputs
+        const fileInputs = formTambahMahasiswa.querySelectorAll('input[data-mahasiswa-index]');
+        fileInputs.forEach(input => input.remove());
+        
+        if (daftarMahasiswa) {
+            daftarMahasiswa.innerHTML = `
+                <tr id="emptyRow">
+                    <td colspan="8" class="text-center">Belum ada mahasiswa yang ditambahkan ke daftar</td>
+                </tr>
+            `;
+        }
+        
+        // Reset counter
+        updateMahasiswaCounter();
+        
+        console.log('Modal mahasiswa telah direset');
     }
 
     // Clear the form
@@ -908,6 +1071,9 @@ function tambahMahasiswa() {
         if (jenisKelaminMahasiswa) jenisKelaminMahasiswa.value = '';
         if (teleponMahasiswa) teleponMahasiswa.value = '';
         if (profileImgMahasiswa) profileImgMahasiswa.value = '';
+        if (kelasMahasiswa) kelasMahasiswa.value = '';
+        if (angkatanMahasiswa) angkatanMahasiswa.value = '';
+        if (programStudiMahasiswa) programStudiMahasiswa.value = '';
         
         resetErrorMessages();
     }
@@ -936,27 +1102,9 @@ function tambahMahasiswa() {
         if (jenisKelaminError) jenisKelaminError.textContent = '';
         if (teleponError) teleponError.textContent = '';
         if (profileImgError) profileImgError.textContent = '';
-    }
-
-    // Reset modal on close
-    function resetModal() {
-        clearForm();
-        resetErrorMessages();
-        mahasiswaList = [];
-        if (mahasiswaJsonData) mahasiswaJsonData.value = '[]';
-        if (isSingle) isSingle.value = '1';
-        
-        // Remove all hidden file inputs
-        const fileInputs = formTambahMahasiswa.querySelectorAll('input[data-mahasiswa-index]');
-        fileInputs.forEach(input => input.remove());
-        
-        if (daftarMahasiswa) {
-            daftarMahasiswa.innerHTML = `
-                <tr id="emptyRow">
-                    <td colspan="6" class="text-center">Belum ada mahasiswa yang ditambahkan ke daftar</td>
-                </tr>
-            `;
-        }
+        if (kelasError) kelasError.textContent = '';
+        if (angkatanError) angkatanError.textContent = '';
+        if (programStudiError) programStudiError.textContent = '';
     }
 
     // Validate form for adding new mahasiswa - FIXED VERSION
@@ -966,87 +1114,112 @@ function tambahMahasiswa() {
         // Clear previous errors
         resetErrorMessages();
         
-        // Validate required fields
-        if (!validateNama(namaMahasiswa)) {
-            isValid = false;
-        }
+        // Validate required fields - PERBAIKAN: Tambah validasi yang hilang
+        const requiredValidations = [
+            { input: namaMahasiswa, error: namaError, message: 'Nama mahasiswa wajib diisi' },
+            { input: nimMahasiswa, error: nimError, message: 'NIM wajib diisi' },
+            { input: emailMahasiswa, error: emailError, message: 'Email wajib diisi' },
+            { input: programStudiMahasiswa, error: programStudiError, message: 'Program studi wajib dipilih' },
+            { input: kelasMahasiswa, error: kelasError, message: 'Kelas wajib diisi' },
+            { input: angkatanMahasiswa, error: angkatanError, message: 'Tahun masuk wajib diisi' }
+        ];
         
-        if (!validateNimFormat(nimMahasiswa)) {
-            isValid = false;
-        }
-        
-        if (!validateEmailFormat(emailMahasiswa)) {
-            isValid = false;
-        }
-        
-        // Check for duplicates in existing list
-        const currentNim = nimMahasiswa.value.trim();
-        const currentEmail = emailMahasiswa.value.trim();
-        
-        // Check if NIM already exists in current list
-        const nimExists = mahasiswaList.some(m => m.nim_mahasiswa === currentNim);
-        if (nimExists) {
-            nimMahasiswa.classList.add('is-invalid');
-            if (nimError) {
-                nimError.textContent = 'NIM sudah ada dalam daftar yang akan ditambahkan.';
+        // Check all required fields
+        requiredValidations.forEach(validation => {
+            if (validation.input && !validation.input.value.trim()) {
+                validation.input.classList.add('is-invalid');
+                if (validation.error) {
+                    validation.error.textContent = validation.message;
+                }
+                isValid = false;
             }
-            isValid = false;
-        }
+        });
         
-        // Check if email already exists in current list
-        const emailExists = mahasiswaList.some(m => m.email_mahasiswa === currentEmail);
-        if (emailExists) {
-            emailMahasiswa.classList.add('is-invalid');
-            if (emailError) {
-                emailError.textContent = 'Email sudah ada dalam daftar yang akan ditambahkan.';
+        // Validate formats only if basic validation passes
+        if (isValid) {
+            if (!validateNimFormat(nimMahasiswa)) {
+                isValid = false;
             }
-            isValid = false;
-        }
-        
-        // Check if NIM exists in database
-        if (isValid && currentNim) {
-            try {
-                const nimExistsInDb = await checkNimExistsAsync(currentNim);
-                if (nimExistsInDb) {
-                    nimMahasiswa.classList.add('is-invalid');
-                    if (nimError) {
-                        nimError.textContent = 'NIM sudah terdaftar dalam sistem.';
+            
+            if (!validateEmailFormat(emailMahasiswa)) {
+                isValid = false;
+            }
+            
+            // Validate angkatan format (4 digits)
+            if (angkatanMahasiswa && angkatanMahasiswa.value.trim()) {
+                const angkatanValue = angkatanMahasiswa.value.trim();
+                if (!/^\d{4}$/.test(angkatanValue)) {
+                    angkatanMahasiswa.classList.add('is-invalid');
+                    if (angkatanError) {
+                        angkatanError.textContent = 'Tahun masuk harus berupa 4 digit angka';
                     }
                     isValid = false;
                 }
-            } catch (error) {
-                console.error('Error checking NIM:', error);
+            }
+        }
+        
+        // Check for duplicates in existing list and database
+        if (isValid) {
+            const currentNim = nimMahasiswa.value.trim();
+            const currentEmail = emailMahasiswa.value.trim();
+            
+            // Check if NIM already exists in current list
+            const nimExists = mahasiswaList.some(m => m.nim_mahasiswa === currentNim);
+            if (nimExists) {
                 nimMahasiswa.classList.add('is-invalid');
                 if (nimError) {
-                    nimError.textContent = 'Gagal memeriksa NIM. Silakan coba lagi.';
+                    nimError.textContent = 'NIM sudah ada dalam daftar yang akan ditambahkan.';
                 }
                 isValid = false;
             }
-        }
-        
-        // Check if email exists in database
-        if (isValid && currentEmail) {
-            try {
-                const emailExistsInDb = await checkEmailExistsAsync(currentEmail);
-                if (emailExistsInDb) {
-                    emailMahasiswa.classList.add('is-invalid');
-                    if (emailError) {
-                        emailError.textContent = 'Email sudah terdaftar dalam sistem.';
+            
+            // Check if email already exists in current list
+            const emailExists = mahasiswaList.some(m => m.email_mahasiswa === currentEmail);
+            if (emailExists) {
+                emailMahasiswa.classList.add('is-invalid');
+                if (emailError) {
+                    emailError.textContent = 'Email sudah ada dalam daftar yang akan ditambahkan.';
+                }
+                isValid = false;
+            }
+            
+            // Check database only if no duplicates in list
+            if (isValid) {
+                try {
+                    // Check NIM in database
+                    const nimExistsInDb = await checkNimExistsAsync(currentNim);
+                    if (nimExistsInDb) {
+                        nimMahasiswa.classList.add('is-invalid');
+                        if (nimError) {
+                            nimError.textContent = 'NIM sudah terdaftar dalam sistem.';
+                        }
+                        isValid = false;
+                    }
+                    
+                    // Check email in database
+                    if (isValid) {
+                        const emailExistsInDb = await checkEmailExistsAsync(currentEmail);
+                        if (emailExistsInDb) {
+                            emailMahasiswa.classList.add('is-invalid');
+                            if (emailError) {
+                                emailError.textContent = 'Email sudah terdaftar dalam sistem.';
+                            }
+                            isValid = false;
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error checking database:', error);
+                    if (formError) {
+                        formError.textContent = 'Gagal memeriksa data. Silakan coba lagi.';
+                        formError.classList.remove('d-none');
                     }
                     isValid = false;
                 }
-            } catch (error) {
-                console.error('Error checking email:', error);
-                emailMahasiswa.classList.add('is-invalid');
-                if (emailError) {
-                    emailError.textContent = 'Gagal memeriksa email. Silakan coba lagi.';
-                }
-                isValid = false;
             }
         }
         
         // Validate file uploads
-        if (profileImgMahasiswa && profileImgMahasiswa.files.length > 0) {
+        if (isValid && profileImgMahasiswa && profileImgMahasiswa.files.length > 0) {
             if (!validateFileUpload(profileImgMahasiswa)) {
                 isValid = false;
             }
@@ -1057,7 +1230,7 @@ function tambahMahasiswa() {
 
     // Handle "Add to List" button click
     async function handleAddToDaftarClick() {
-        if (!btnTambahkanKeDaftarMahasiswa) return;
+        resetErrorMessages();
         
         btnTambahkanKeDaftarMahasiswa.disabled = true;
         btnTambahkanKeDaftarMahasiswa.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Memeriksa...';
@@ -1065,21 +1238,37 @@ function tambahMahasiswa() {
         try {
             const isValid = await validateFormForAdd();
             
-            if (isValid) {
-                addMahasiswaToList();
-                clearForm();
-                if (isSingle) isSingle.value = "0";
+            btnTambahkanKeDaftarMahasiswa.disabled = false;
+            btnTambahkanKeDaftarMahasiswa.innerHTML = 'Tambahkan ke Daftar';
+            
+            if (!isValid) {
+                return;
             }
+            
+            addMahasiswaToList();
+            clearForm();
+            
+            // PERBAIKAN: Pastikan is_single berubah menjadi "0" 
+            if (isSingle) {
+                isSingle.value = "0";
+                console.log('is_single changed to:', isSingle.value); // Debug log
+            }
+            
+            // PERBAIKAN: Update mahasiswa JSON data 
+            if (mahasiswaJsonData) {
+                mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+                console.log('Updated mahasiswa data:', mahasiswaJsonData.value); // Debug log
+            }
+            
         } catch (error) {
             console.error('Validation error:', error);
+            btnTambahkanKeDaftarMahasiswa.disabled = false;
+            btnTambahkanKeDaftarMahasiswa.innerHTML = 'Tambahkan ke Daftar';
             
             if (formError) {
                 formError.textContent = "Terjadi kesalahan saat validasi. Silakan coba lagi.";
                 formError.classList.remove('d-none');
             }
-        } finally {
-            btnTambahkanKeDaftarMahasiswa.disabled = false;
-            btnTambahkanKeDaftarMahasiswa.innerHTML = 'Tambahkan ke Daftar';
         }
     }
 
@@ -1087,24 +1276,57 @@ function tambahMahasiswa() {
     async function handleFormSubmit(e) {
         e.preventDefault();
         
-        // If there are mahasiswa in the list, submit the form normally
-        if (mahasiswaList.length > 0 || (isSingle && isSingle.value === "1")) {
-            // Show loading state
-            const submitBtn = formTambahMahasiswa.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...';
+        console.log('Form submit triggered');
+        console.log('is_single value:', isSingle ? isSingle.value : 'undefined');
+        console.log('mahasiswaList length:', mahasiswaList.length);
+        console.log('mahasiswaList data:', mahasiswaList);
+        
+        // PERBAIKAN: Logika yang lebih jelas
+        if (mahasiswaList.length > 0) {
+            // Ada data dalam list - gunakan multiple submission
+            if (isSingle) {
+                isSingle.value = "0"; // Pastikan menggunakan multiple mode
             }
             
-            // Submit the form
-            formTambahMahasiswa.submit();
+            // Update JSON data sebelum submit
+            if (mahasiswaJsonData) {
+                mahasiswaJsonData.value = JSON.stringify(mahasiswaList);
+            }
+            
+            console.log('Submitting multiple mahasiswa data');
+            submitForm();
+            
+        } else if (isSingle && isSingle.value === "1") {
+            // Tidak ada data dalam list, cek apakah form utama terisi untuk single submission
+            const isFormValid = await validateFormForSingleSubmission();
+            
+            if (isFormValid) {
+                // Form utama terisi dan valid - gunakan single submission
+                console.log('Submitting single mahasiswa data');
+                submitForm();
+            } else {
+                // Form tidak valid, error sudah ditampilkan oleh validateFormForSingleSubmission
+                return;
+            }
         } else {
-            // Show error
+            // Tidak ada data sama sekali
             if (formError) {
                 formError.textContent = "Belum ada mahasiswa yang ditambahkan ke daftar.";
                 formError.classList.remove('d-none');
             }
         }
+    }
+
+    function submitForm() {
+        // Show loading state
+        const submitBtn = formTambahMahasiswa.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...';
+        }
+        
+        // Submit the form
+        formTambahMahasiswa.submit();
     }
 
     // Fungsi untuk menangani error validasi dari server

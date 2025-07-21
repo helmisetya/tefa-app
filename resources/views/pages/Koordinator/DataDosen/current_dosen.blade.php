@@ -2,15 +2,15 @@
     <div class="card shadow-sm border-0 rounded-3">
         <div class="card-body">
             <div class="title-filter d-flex justify-content-between align-items-center mb-3">
-                <h5 class="m-0">Partisipasi Dosen dalam Proyek</h5>
+                <h5 class="m-0">Partisipasi Dosen</h5>
                 <div class="d-flex gap-2 align-items-center">
                     <div class="position-relative">
-                        <form action="" method="GET">
+                        <form action="{{ route('koordinator.dataAnggotaAktifProyek') }}" method="GET">
                             <!-- Hidden input untuk mempertahankan search utama -->
                             @if(isset($search) && $search)
                                 <input type="hidden" name="search" value="{{ $search }}">
                             @endif
-                            
+                            <input type="hidden" name="filter_type" value="dosen">
                             <input type="text" name="search_partisipasi" class="form-control pe-5 form-search" 
                                    placeholder="Cari partisipasi dosen..." value="{{ $searchPartisipasi ?? '' }}">
                             <button type="submit" class="btn position-absolute top-50 end-0 translate-middle-y pe-2 py-2 border-0 bg-transparent">
@@ -23,9 +23,9 @@
                     </div>
                     
                     @if(isset($searchPartisipasi) && $searchPartisipasi)
-                        <a href="{{ route('koordinator.dataDosen') }}{{ isset($search) && $search ? '?search=' . $search : '' }}" 
+                        <a href="{{ route('koordinator.dataAnggotaAktifProyek', ['filter_type' => 'dosen']) }}{{ isset($search) && $search ? '?search=' . $search : '' }}" 
                            class="btn btn-tutup btn-outline-secondary">
-                            Hapus Filter Partisipasi
+                            Hapus
                         </a>
                     @endif
                 </div>
@@ -90,6 +90,7 @@
                 <div class="pagination-links">
                     {{ $partisipasiDosen->appends([
                         'search' => request('search'),
+                        'filter_type' => 'dosen',
                         'search_partisipasi' => request('search_partisipasi')
                     ])->links('vendor.pagination.custom_master') }}
                 </div>

@@ -47,10 +47,10 @@
                     
                     <div class="d-flex justify-content-end gap-2 mt-2">
                         <button type="button" class="btn btn-tutup" id="btnResetFilter">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                            Reset
                         </button>
                         <button type="submit" class="btn btn-add" id="btnApplyFilter">
-                            <i class="bi bi-search me-1"></i> Terapkan Filter
+                            Terapkan Filter
                         </button>
                     </div>
                 </form>

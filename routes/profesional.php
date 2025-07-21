@@ -12,8 +12,11 @@ use App\Http\Controllers\Profesional\DataProgresProyekProfesionalController;
 use App\Http\Controllers\Profesional\DataKeluarKeuanganProyekProfesionalController;
 use App\Http\Controllers\Profesional\DataProfesionalController;
 use App\Http\Controllers\Profesional\DataLuaranProfesionalController;
+use App\Http\Controllers\Profesional\DataMyProgresProyekProfesionalController;
 
 Route::middleware([ProfesionalMiddleware::class])->prefix('profesional')->group(function () {
+    Route::post('/set-active-project', [DataProyekController::class, 'setActiveProject'])->name('profesional.setActiveProject');
+    Route::get('/no-access', [DataKeluarKeuanganProyekProfesionalController::class, 'noKeuanganAccess'])->name('profesional.noKeuanganAccess');
     
     Route::prefix('dashboard')->group(function () {
         Route::get('/', [ProfesionalController::class, 'dashboard'])->name('profesional.dashboard');
@@ -49,17 +52,23 @@ Route::middleware([ProfesionalMiddleware::class])->prefix('profesional')->group(
     Route::delete('/proyek/timeline/{id}', [DataTimelineProfesionalController::class, 'deleteDataTimeline'])->name('profesional.deleteDataTimeline');
 
     //Data Progres Proyek
-    Route::prefix('progres-proyek')->group(function (){
-        Route::get('/{id}/get', [DataProgresProyekProfesionalController::class, 'getProgresByProyek'])->name('profesional.getProgresByProyek');
+    Route::prefix('proyek')->group(function (){
+        Route::get('/{id}/progres-proyek', [DataProgresProyekProfesionalController::class, 'getProgresByProyek'])->name('profesional.getProgresByProyek');
         Route::get('/{id}/team-members', [DataProgresProyekProfesionalController::class, 'getTeamMembers'])->name('profesional.getTeamMembers');
-        Route::get('/{id}/detail', [DataProgresProyekProfesionalController::class, 'getProgresDetail'])->name('profesional.getProgresDetail');
-        Route::post('/store', [DataProgresProyekProfesionalController::class, 'storeProgresproyek'])->name('profesional.storeProgres');
-        Route::put('/{id}/update', [DataProgresProyekProfesionalController::class, 'updateProgresProyek'])->name('profesional.updateProgres');
-        Route::delete('/{id}/delete', [DataProgresProyekProfesionalController::class, 'deleteProgresProyek'])->name('profesional.deleteDataProgres');
-        //My Progres
-        Route::get('/{id}/current-user-info', [DataProgresProyekProfesionalController::class, 'getCurrentUserInfo'])->name('profesional.proyek.current-user-info');
-        Route::get('/{id}/my-progres/get', [DataProgresProyekProfesionalController::class, 'getMyProgresByProyek'])->name('profesional.getMyProgresByProyek');
-        Route::post('/my-progres/store', [DataProgresProyekProfesionalController::class, 'storeMyProgres'])->name('profesional.storeMyProgres');
+        Route::get('/progres-proyek/{id}/', [DataProgresProyekProfesionalController::class, 'getProgresDetail'])->name('profesional.getProgresDetail');
+        Route::post('/progres-proyek/store', [DataProgresProyekProfesionalController::class, 'storeProgresProyek'])->name('profesional.storeProgres');
+        Route::put('/progres-proyek/{id}/update', [DataProgresProyekProfesionalController::class, 'updateProgresProyek'])->name('profesional.updateProgres');
+        Route::put('/progres-proyek/{id}/with-sub-progres', [DataProgresProyekProfesionalController::class, 'updateWithSubProgres'])->name('profesional.updateProgresWithSubProgres');
+        Route::delete('/progres-proyek/delete/{id}', [DataProgresProyekProfesionalController::class, 'deleteDataProgresProyek'])->name('profesional.deleteDataProgres');
+        Route::get('/progres-proyek/{id}/sub-progres', [DataProgresProyekProfesionalController::class, 'getSubProgres'])->name('profesional.getSubProgres');
+
+        Route::get('/{id}/my-progres-proyek', [DataMyProgresProyekProfesionalController::class, 'getMyProgresProyek'])->name('profesional.getMyProgres');
+        Route::get('/my-progres-proyek/{id}', [DataMyProgresProyekProfesionalController::class, 'getMyProgresDetail'])->name('profesional.getMyProgresDetail');
+        Route::post('/my-progres-proyek/store', [DataMyProgresProyekProfesionalController::class, 'storeMyProgres'])->name('profesional.storeMyProgres');
+        Route::put('/my-progres-proyek/{id}/update', [DataMyProgresProyekProfesionalController::class, 'updateMyProgresProyek'])->name('profesional.updateMyProgres');
+        Route::put('/my-progres-proyek/{id}/with-sub-progres', [DataMyProgresProyekProfesionalController::class, 'updateMyProgresWithSubProgres'])->name('profesional.updateMyProgresWithSubProgres');
+        Route::delete('/my-progres-proyek/delete/{id}', [DataMyProgresProyekProfesionalController::class, 'deleteMyProgres'])->name('profesional.deleteMyProgres');
+        Route::get('/my-progres-proyek/{id}/sub-progres', [DataMyProgresProyekProfesionalController::class, 'getMySubProgres'])->name('profesional.getMySubProgres');
     });
 
     // Data Luaran Proyek 

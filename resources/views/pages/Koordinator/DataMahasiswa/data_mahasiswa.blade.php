@@ -38,155 +38,208 @@
                 <div class="row">
                     <!-- KOLOM 1: DATA PRIBADI -->
                     <div class="col-md-6">
-                        <div class="card h-100" style="border: 2px solid #e9ecef; border-radius: 10px;">
+                        <!-- BARIS 1: Data Pribadi-->
+                        <div class="card h-60" style="border: 2px solid #e9ecef; border-radius: 10px;">
                             <div class="card-header bg-light">
                                 <h6 class="mb-0">Data Pribadi</h6>
                             </div>
                             <div class="card-body">
                                 <!-- Foto Profil -->
-                                <div class="profile-image-container mb-3 text-center">
-                                    @if($mahasiswa->profile_img_mahasiswa)
-                                        <img src="{{ asset($mahasiswa->profile_img_mahasiswa) }}" alt="{{ $mahasiswa->nama_mahasiswa }}" class="img-thumbnail rounded-circle" 
-                                        style="width: 80px; height: 80px; object-fit: cover;">
-                                    @else
-                                        <img src="{{ asset('images/default-profile.jpg') }}" alt="Default Profile" class="img-thumbnail rounded-circle" 
-                                        style="width: 80px; height: 80px; object-fit: cover;">
-                                    @endif
-                                </div>
-                                
                                 <div class="mb-3">
-                                    <label for="profile_img_mahasiswa" class="form-label">Foto Profil</label>
+                                    <label for="foto_profil" class="form-label">Foto Profil</label>
+                                        <div class="profile-image-container mb-3 text-center">
+                                            @if($mahasiswa->profile_img_mahasiswa)
+                                                <img src="{{ asset($mahasiswa->profile_img_mahasiswa) }}" alt="{{ $mahasiswa->nama_mahasiswa }}" class="img-thumbnail rounded-circle" 
+                                                style="width: 80px; height: 80px; object-fit: cover;">
+                                            @else
+                                                <img src="{{ asset('images/default-profile.jpg') }}" alt="Default Profile" class="img-thumbnail rounded-circle" 
+                                                style="width: 80px; height: 80px; object-fit: cover;">
+                                            @endif
+                                        </div>
                                     <input type="file" 
-                                           class="form-control @error('profile_img_mahasiswa') is-invalid @enderror" 
-                                           id="profile_img_mahasiswa" 
-                                           name="profile_img_mahasiswa" 
-                                           accept="image/jpeg,image/png,image/jpg,image/gif">
-                                    <div class="invalid-feedback" id="profile_img_mahasiswa_error">
-                                        @error('profile_img_mahasiswa'){{ $message }}@enderror
-                                    </div>
-                                    <small class="text-muted">Format: JPEG, PNG, JPG, GIF. Maksimal 2MB</small>
+                                                class="form-control @error('profile_img_mahasiswa') is-invalid @enderror" 
+                                                id="profile_img_mahasiswa" 
+                                                name="profile_img_mahasiswa" 
+                                                accept="image/jpeg,image/png,image/jpg,image/gif">
+                                            <div class="invalid-feedback" id="profile_img_mahasiswa_error">
+                                                @error('profile_img_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                    <small class="text-muted">Format: JPG, JPEG, PNG, GIF. Maksimal 2MB</small>
                                 </div>
-
                                 <!-- Nama Lengkap -->
-                                <div class="mb-3">
-                                    <label for="nama_mahasiswa" class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
-                                    <input type="text" 
-                                           class="form-control @error('nama_mahasiswa') is-invalid @enderror" 
-                                           id="nama_mahasiswa" 
-                                           name="nama_mahasiswa" 
-                                           value="{{ old('nama_mahasiswa', $mahasiswa->nama_mahasiswa) }}"
-                                           data-original-value="{{ $mahasiswa->nama_mahasiswa }}"
-                                           required>
-                                    <div class="invalid-feedback" id="nama_mahasiswa_error">
-                                        @error('nama_mahasiswa'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                        <div class="mb-3">
+                                            <label for="nama_mahasiswa" class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                                            <input type="text" 
+                                                class="form-control @error('nama_mahasiswa') is-invalid @enderror" 
+                                                id="nama_mahasiswa" 
+                                                name="nama_mahasiswa" 
+                                                value="{{ old('nama_mahasiswa', $mahasiswa->nama_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->nama_mahasiswa }}"
+                                                required>
+                                            <div class="invalid-feedback" id="nama_mahasiswa_error">
+                                                @error('nama_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
 
-                                <!-- NIM -->
-                                <div class="mb-3">
-                                    <label for="nim_mahasiswa" class="form-label">NIM <span class="text-danger">*</span></label>
-                                    <input type="text" 
-                                           class="form-control @error('nim_mahasiswa') is-invalid @enderror" 
-                                           id="nim_mahasiswa" 
-                                           name="nim_mahasiswa" 
-                                           value="{{ old('nim_mahasiswa', $mahasiswa->nim_mahasiswa) }}"
-                                           data-original-value="{{ $mahasiswa->nim_mahasiswa }}"
-                                           pattern="[0-9]{10}"
-                                           maxlength="10"
-                                           required>
-                                    <div class="invalid-feedback" id="nim_mahasiswa_error">
-                                        @error('nim_mahasiswa'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                    <div class="row mb-3">
+                                        <!-- NIM -->
+                                        <div class="col-md-6">
+                                            <label for="nim_mahasiswa" class="form-label">NIM <span class="text-danger">*</span></label>
+                                            <input type="text" 
+                                                class="form-control @error('nim_mahasiswa') is-invalid @enderror" 
+                                                id="nim_mahasiswa" 
+                                                name="nim_mahasiswa" 
+                                                value="{{ old('nim_mahasiswa', $mahasiswa->nim_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->nim_mahasiswa }}"
+                                                pattern="[0-9]{10}"
+                                                maxlength="10"
+                                                required>
+                                            <div class="invalid-feedback" id="nim_mahasiswa_error">
+                                                @error('nim_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
 
-                                <!-- Row untuk 2 kolom -->
-                                <div class="row mb-3">
-                                    <div class="col-md-6">
-                                        <label for="jenis_kelamin_mahasiswa" class="form-label">Jenis Kelamin</label>
-                                        <select class="form-select @error('jenis_kelamin_mahasiswa') is-invalid @enderror" 
-                                                id="jenis_kelamin_mahasiswa" 
-                                                name="jenis_kelamin_mahasiswa"
-                                                data-original-value="{{ $mahasiswa->jenis_kelamin_mahasiswa }}">
-                                            <option value="" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == null ? 'selected' : '' }}>Pilih</option>
-                                            <option value="Laki-Laki" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == 'Laki-Laki' ? 'selected' : '' }}>Laki-Laki</option>
-                                            <option value="Perempuan" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
-                                        </select>
-                                        <div class="invalid-feedback" id="jenis_kelamin_mahasiswa_error">
-                                            @error('jenis_kelamin_mahasiswa'){{ $message }}@enderror
+                                        <!-- Kelas  -->
+                                        <div class="col-md-6">
+                                            <label for="kelas_mahasiswa" class="form-label">Kelas</label>
+                                            <input type="text" 
+                                                class="form-control @error('kelas_mahasiswa') is-invalid @enderror" 
+                                                id="kelas_mahasiswa" 
+                                                name="kelas_mahasiswa" 
+                                                value="{{ old('kelas_mahasiswa', $mahasiswa->kelas_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->kelas_mahasiswa }}">
+                                            <div class="invalid-feedback" id="kelas_mahasiswa_error">
+                                                @error('kelas_mahasiswa'){{ $message }}@enderror
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label for="tanggal_lahir_mahasiswa" class="form-label">Tanggal Lahir</label>
-                                        <input type="date" 
-                                               class="form-control @error('tanggal_lahir_mahasiswa') is-invalid @enderror" 
-                                               id="tanggal_lahir_mahasiswa" 
-                                               name="tanggal_lahir_mahasiswa" 
-                                               value="{{ old('tanggal_lahir_mahasiswa', $mahasiswa->tanggal_lahir_mahasiswa) }}"
-                                               data-original-value="{{ $mahasiswa->tanggal_lahir_mahasiswa }}">
-                                        <div class="invalid-feedback" id="tanggal_lahir_mahasiswa_error">
-                                            @error('tanggal_lahir_mahasiswa'){{ $message }}@enderror
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <!-- Angkatan Mahasiswa -->
+                                            <label for="angkatan_mahasiswa" class="form-label">Angkatan Mahasiswa</label>
+                                            <input type="text" 
+                                                class="form-control @error('angkatan_mahasiswa') is-invalid @enderror" 
+                                                id="angkatan_mahasiswa" 
+                                                name="angkatan_mahasiswa" 
+                                                value="{{ old('angkatan_mahasiswa', $mahasiswa->angkatan_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->angkatan_mahasiswa }}">
+                                            <div class="invalid-feedback" id="angkatan_mahasiswa_error">
+                                                @error('angkatan_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
+
+                                        <!-- Program Studi -->
+                                        <div class="col-md-6">
+                                            <label for="program_studi_mahasiswa" class="form-label">Program Studi</label>
+                                            <select class="form-select @error('program_studi_mahasiswa') is-invalid @enderror" 
+                                                    id="program_studi_mahasiswa" 
+                                                    name="program_studi_mahasiswa"
+                                                    data-original-value="{{ $mahasiswa->program_studi_mahasiswa }}"
+                                                    required>
+                                                <option value="D4 Teknik Informatika" {{ old('program_studi_mahasiswa', $mahasiswa->program_studi_mahasiswa) == 'D4 Teknik Informatika' ? 'selected' : '' }}>D4 Teknik Informatika</option>
+                                                <option value="D4 Sistem Informasi Bisnis" {{ old('program_studi_mahasiswa', $mahasiswa->program_studi_mahasiswa) == 'D4 Sistem Informasi Bisnis' ? 'selected' : '' }}>D4 Sistem Informasi Bisnis</option>
+                                            </select>
+                                            
                                         </div>
                                     </div>
-                                </div>
 
-                                <!-- Email -->
-                                <div class="mb-3">
-                                    <label for="email_mahasiswa" class="form-label">Email <span class="text-danger">*</span></label>
-                                    <input type="email" 
-                                           class="form-control @error('email_mahasiswa') is-invalid @enderror" 
-                                           id="email_mahasiswa" 
-                                           name="email_mahasiswa" 
-                                           value="{{ old('email_mahasiswa', $mahasiswa->email) }}"
-                                           data-original-value="{{ $mahasiswa->email }}"
-                                           required>
-                                    <div class="invalid-feedback" id="email_mahasiswa_error">
-                                        @error('email_mahasiswa'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                        <!-- Row untuk 2 kolom -->
+                                        <div class="row mb-3">
+                                            <div class="col-md-6">
+                                                <label for="jenis_kelamin_mahasiswa" class="form-label">Jenis Kelamin</label>
+                                                <select class="form-select @error('jenis_kelamin_mahasiswa') is-invalid @enderror" 
+                                                        id="jenis_kelamin_mahasiswa" 
+                                                        name="jenis_kelamin_mahasiswa"
+                                                        data-original-value="{{ $mahasiswa->jenis_kelamin_mahasiswa }}">
+                                                    <option value="" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == null ? 'selected' : '' }}>Pilih</option>
+                                                    <option value="Laki-Laki" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == 'Laki-Laki' ? 'selected' : '' }}>Laki-Laki</option>
+                                                    <option value="Perempuan" {{ old('jenis_kelamin_mahasiswa', $mahasiswa->jenis_kelamin_mahasiswa) == 'Perempuan' ? 'selected' : '' }}>Perempuan</option>
+                                                </select>
+                                                <div class="invalid-feedback" id="jenis_kelamin_mahasiswa_error">
+                                                    @error('jenis_kelamin_mahasiswa'){{ $message }}@enderror
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="tanggal_lahir_mahasiswa" class="form-label">Tanggal Lahir</label>
+                                                <input type="date" 
+                                                    class="form-control @error('tanggal_lahir_mahasiswa') is-invalid @enderror" 
+                                                    id="tanggal_lahir_mahasiswa" 
+                                                    name="tanggal_lahir_mahasiswa" 
+                                                    value="{{ old('tanggal_lahir_mahasiswa', $mahasiswa->tanggal_lahir_mahasiswa) }}"
+                                                    data-original-value="{{ $mahasiswa->tanggal_lahir_mahasiswa }}">
+                                                <div class="invalid-feedback" id="tanggal_lahir_mahasiswa_error">
+                                                    @error('tanggal_lahir_mahasiswa'){{ $message }}@enderror
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                <!-- Telepon -->
-                                <div class="mb-3">
-                                    <label for="telepon_mahasiswa" class="form-label">Telepon</label>
-                                    <input type="text" 
-                                           class="form-control @error('telepon_mahasiswa') is-invalid @enderror" 
-                                           id="telepon_mahasiswa" 
-                                           name="telepon_mahasiswa" 
-                                           value="{{ old('telepon_mahasiswa', $mahasiswa->telepon_mahasiswa) }}"
-                                           data-original-value="{{ $mahasiswa->telepon_mahasiswa }}">
-                                    <div class="invalid-feedback" id="telepon_mahasiswa_error">
-                                        @error('telepon_mahasiswa'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                        <!-- Email -->
+                                        <div class="mb-3">
+                                            <label for="email_mahasiswa" class="form-label">Email <span class="text-danger">*</span></label>
+                                            <input type="email" 
+                                                class="form-control @error('email_mahasiswa') is-invalid @enderror" 
+                                                id="email_mahasiswa" 
+                                                name="email_mahasiswa" 
+                                                value="{{ old('email_mahasiswa', $mahasiswa->email) }}"
+                                                data-original-value="{{ $mahasiswa->email }}"
+                                                required>
+                                            <div class="invalid-feedback" id="email_mahasiswa_error">
+                                                @error('email_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
 
-                                <!-- GitHub & LinkedIn -->
-                                <div class="mb-3">
-                                    <label for="github" class="form-label">GitHub</label>
-                                    <input type="url" 
-                                           class="form-control @error('github') is-invalid @enderror" 
-                                           id="github" 
-                                           name="github" 
-                                           value="{{ old('github', $mahasiswa->github) }}"
-                                           data-original-value="{{ $mahasiswa->github }}"
-                                           placeholder="https://github.com/username">
-                                    <div class="invalid-feedback" id="github_error">
-                                        @error('github'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                        <!-- Telepon -->
+                                        <div class="mb-3">
+                                            <label for="telepon_mahasiswa" class="form-label">Telepon</label>
+                                            <input type="text" 
+                                                class="form-control @error('telepon_mahasiswa') is-invalid @enderror" 
+                                                id="telepon_mahasiswa" 
+                                                name="telepon_mahasiswa" 
+                                                value="{{ old('telepon_mahasiswa', $mahasiswa->telepon_mahasiswa) }}"
+                                                data-original-value="{{ $mahasiswa->telepon_mahasiswa }}">
+                                            <div class="invalid-feedback" id="telepon_mahasiswa_error">
+                                                @error('telepon_mahasiswa'){{ $message }}@enderror
+                                            </div>
+                                        </div>
 
-                                <div class="mb-3">
-                                    <label for="linkedin" class="form-label">LinkedIn</label>
-                                    <input type="url" 
-                                           class="form-control @error('linkedin') is-invalid @enderror" 
-                                           id="linkedin" 
-                                           name="linkedin" 
-                                           value="{{ old('linkedin', $mahasiswa->linkedin) }}"
-                                           data-original-value="{{ $mahasiswa->linkedin}}"
-                                           placeholder="https://linkedin.com/in/username">
-                                    <div class="invalid-feedback" id="linkedin_error">
-                                        @error('linkedin'){{ $message }}@enderror
-                                    </div>
-                                </div>
+                                        <!-- GitHub & LinkedIn -->
+                                        <div class="mb-3">
+                                            <label for="github" class="form-label">GitHub</label>
+                                            <input type="url" 
+                                                class="form-control @error('github') is-invalid @enderror" 
+                                                id="github" 
+                                                name="github" 
+                                                value="{{ old('github', $mahasiswa->github) }}"
+                                                data-original-value="{{ $mahasiswa->github }}"
+                                                placeholder="https://github.com/username">
+                                            <div class="invalid-feedback" id="github_error">
+                                                @error('github'){{ $message }}@enderror
+                                            </div>
+                                        </div>
 
+                                        <div class="mb-3">
+                                            <label for="linkedin" class="form-label">LinkedIn</label>
+                                            <input type="url" 
+                                                class="form-control @error('linkedin') is-invalid @enderror" 
+                                                id="linkedin" 
+                                                name="linkedin" 
+                                                value="{{ old('linkedin', $mahasiswa->linkedin) }}"
+                                                data-original-value="{{ $mahasiswa->linkedin}}"
+                                                placeholder="https://linkedin.com/in/username">
+                                            <div class="invalid-feedback" id="linkedin_error">
+                                                @error('linkedin'){{ $message }}@enderror
+                                            </div>
+                                        </div>
+
+                            </div>
+                        </div>
+
+                        <!-- BARIS 2: Akun -->
+                        <div class="card" style="border: 2px solid #e9ecef; border-radius: 10px; margin-top: 20px;">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">Data Akun</h6>
+                            </div>
+                            <div class="card-body">
                                 <!-- Status Akun -->
                                 <div class="mb-3">
                                     <label for="status_akun_mahasiswa" class="form-label">Status Akun <span class="text-danger">*</span></label>
@@ -209,7 +262,6 @@
                                 <div class="mb-3">
                                     <label for="password_mahasiswa" class="form-label">
                                         Password 
-                                        <small class="text-muted">(kosongkan jika tidak ingin mengubah)</small>
                                     </label>
                                     <input type="password" 
                                            class="form-control @error('password_mahasiswa') is-invalid @enderror" 
@@ -219,16 +271,16 @@
                                     <div class="invalid-feedback" id="password_mahasiswa_error">
                                         @error('password_mahasiswa'){{ $message }}@enderror
                                     </div>
-                                    <small class="text-muted">Jika kosong, password akan menggunakan NIM</small>
                                 </div>
                             </div>
                         </div>
                     </div>
+                    
 
                     <!-- KOLOM 2: PROFIL DIRI & DOKUMEN -->
                     <div class="col-md-6">
                         <!-- BARIS 1: PROFIL DIRI -->
-                        <div class="card mb-3" style="border: 2px solid #e9ecef; border-radius: 10px;">
+                        <div class="card h-60" style="border: 2px solid #e9ecef; border-radius: 10px;">
                             <div class="card-header bg-light">
                                 <h6 class="mb-0">Profil Diri</h6>
                             </div>
@@ -272,7 +324,7 @@
                         </div>
 
                         <!-- BARIS 2: DOKUMEN -->
-                        <div class="card" style="border: 2px solid #e9ecef; border-radius: 10px;">
+                        <div class="card" style="border: 2px solid #e9ecef; border-radius: 10px; margin-top: 20px;">
                             <div class="card-header bg-light">
                                 <h6 class="mb-0">Dokumen Mahasiswa</h6>
                             </div>

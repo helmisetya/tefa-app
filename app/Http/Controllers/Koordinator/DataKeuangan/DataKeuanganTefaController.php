@@ -401,19 +401,11 @@ class DataKeuanganTefaController extends Controller
             throw new \Exception('Tidak ada data keuangan tefa untuk disimpan');
         }
         
-        // Log data yang akan diproses
-        \Log::info('Data keuangan dari JSON:', ['count' => count($keuanganTefaData)]);
         
         // Process file upload if exists (for documentation in multiple mode)
         $filePath = null;
         if ($request->hasFile('file_keuangan_tefa')) {
             $file = $request->file('file_keuangan_tefa');
-            \Log::info('File multiple info:', [
-                'name' => $file->getClientOriginalName(),
-                'size' => $file->getSize(),
-                'mime' => $file->getMimeType(),
-                'valid' => $file->isValid()
-            ]);
             
             if ($file->isValid()) {
                 try {
@@ -422,14 +414,6 @@ class DataKeuanganTefaController extends Controller
                     if (!is_dir($uploadPath)) {
                         mkdir($uploadPath, 0777, true);
                     }
-                    
-                    // Cek direktori
-                    \Log::info('Directory info multiple:', [
-                        'path' => $uploadPath,
-                        'exists' => is_dir($uploadPath),
-                        'writable' => is_writable($uploadPath)
-                    ]);
-                    
                     // Generate unique filename
                     $filename = 'bukti_transaksi_' . time() . '_' . '.' . $file->getClientOriginalExtension();
                     
@@ -472,13 +456,11 @@ class DataKeuanganTefaController extends Controller
                 'nama_transaksi' => $item['nama_transaksi'],
                 'nominal_transaksi' => $nominal,
                 'deskripsi_transaksi' => $item['deskripsi_transaksi'] ?? null,
-                'bukti_transaksi' => $filePath, // Jika tidak ada file, ini akan null
+                'bukti_transaksi' => $filePath, 
                 'created_at' => now(),
                 'created_by' => auth()->id() ?? session('user_id') ?? 1,
             ];
             
-            // Log data yang akan diinsert
-            \Log::info('Data multiple untuk insert:', ['id' => $keuanganTefaId, 'bukti_transaksi' => $filePath]);
             
             // Insert with explicit keuangan_tefa_id
             DB::table('t_keuangan_tefa')->insert($data);
@@ -491,8 +473,6 @@ class DataKeuanganTefaController extends Controller
             ->whereIn('keuangan_tefa_id', $insertedIds)
             ->get();
         
-        // Log hasil
-        \Log::info('Data hasil multiple insert, jumlah: ' . count($results));
         
         return $results;
     }

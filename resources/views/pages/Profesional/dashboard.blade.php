@@ -14,9 +14,8 @@
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item">
-                        <a href="{{ route('koordinator.dashboard') }}" class="breadcrumb-item active" aria-current="page">
-                            <i class="fas fa-project-diagram me-1"></i>
-                            Dashboard Profesional
+                        <a href="{{ route('profesional.dashboard') }}" class="breadcrumb-item active" aria-current="page">
+                            Dashboard
                         </a>
                     </li>
                     <li class="breadcrumb-item">

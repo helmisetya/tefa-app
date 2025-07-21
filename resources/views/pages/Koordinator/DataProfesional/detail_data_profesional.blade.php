@@ -1,4 +1,4 @@
-
+<!-- detail data profesional -->
 
 @extends('layouts.app')
 
@@ -16,14 +16,12 @@
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item">
-                        <a href="{{ route('koordinator.dataProfesional') }}">
-                            <i class="fas fa-project-diagram me-1"></i>
-                            Data profesional
+                        <a href="{{ route('koordinator.dataUser', ['filter_type' => 'profesional']) }}">
+                            Data User
                         </a>
                     </li>
                     <li class="breadcrumb-item active" aria-current="page">
-                        <i class="fas fa-info-circle me-1"></i>
-                        Detail Data profesional
+                        Detail Data Profesional
                     </li>
                 </ol>
             </nav>

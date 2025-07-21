@@ -219,7 +219,7 @@ $(document).ready(function() {
             });
             
             $.ajax({
-                url: `/koordinator/proyek/dokumen-penunjang`, // URL sesuai route
+                url: `/koordinator/proyek/dokumen-penunjang`, 
                 type: 'POST',
                 data: formData,
                 processData: false,

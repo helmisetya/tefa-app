@@ -4,7 +4,8 @@
             <h5 class="m-0">Data Dosen</h5>                
             <div class="d-flex gap-2 align-items-center">                    
                 <div class="position-relative">
-                    <form action="" method="GET">
+                    <form action="{{ route('koordinator.dataUser') }}" method="GET">
+                        <input type="hidden" name="filter_type" value="dosen">
                         <input type="text" name="search" class="form-control pe-5 form-search" placeholder="Cari dosen..." value="{{$search ?? '' }}">
                         <button type="submit" class="btn position-absolute top-50 end-0 translate-middle-y pe-2 py-2 border-0 bg-transparent">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -16,7 +17,7 @@
                 </div>
 
                 @if(isset($search) && $search)
-                    <a href="{{ route('koordinator.dataDosen') }}" class="btn btn-tutup btn-outline-secondary">
+                    <a href="{{ route('koordinator.dataUser', ['filter_type' => 'dosen']) }}" class="btn btn-tutup btn-outline-secondary">
                         Hapus Filter
                     </a>
                 @endif
@@ -34,21 +35,21 @@
                                         <div class="row mb-3">
                                             <!-- Nama Dosen -->
                                             <div class="mb-2 col-md-6">
-                                                <label for="nama_dosen" class="form-label">Nama Dosen</label>
+                                                <label for="nama_dosen" class="form-label">Nama Dosen <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="nama_dosen" name="nama_dosen" >
                                                 <div class="invalid-feedback" id="nama_error"></div>
                                             </div>
                                             <!-- NIDN -->
                                             <div class="mb-2 col-md-6">
-                                                <label for="nidn_dosen" class="form-label">NIDN/NIP</label>
+                                                <label for="nidn_dosen" class="form-label">NIDN/NIP <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="nidn_dosen" name="nidn_dosen" 
-                                                    maxlength="10" pattern="[0-9]+" title="NIDN harus berupa angka dan maksimal 10 digit">
+                                                    maxlength="18" pattern="[0-9]+" title="NIDN harus berupa angka dan maksimal 18 digit">
                                                 <div class="invalid-feedback" id="nidn_error"></div>
-                                                <small class="text-muted">NIDN harus berupa angka dan maksimal 10 digit</small>
+                                                <small class="text-muted">NIDN harus berupa angka dan maksimal 18 digit</small>
                                             </div>
                                             <!-- Status Akun -->
                                             <div class="mb-2 col-md-4">
-                                                <label for="status_akun_dosen" class="form-label">Status Akun</label>
+                                                <label for="status_akun_dosen" class="form-label">Status Akun <span class="text-danger">*</span></label>
                                                 <select class="form-select" id="status_akun_dosen" name="status_akun_dosen">
                                                     <option value="Active" selected>Active</option>
                                                     <option value="Pending">Pending</option>
@@ -59,13 +60,13 @@
                                             </div>
                                             <!-- Email -->
                                             <div class="mb-2 col-md-4">
-                                                <label for="email_dosen" class="form-label">Email</label>
+                                                <label for="email_dosen" class="form-label">Email <span class="text-danger">*</span></label>
                                                 <input type="email" class="form-control" id="email_dosen" name="email_dosen">
                                                 <div class="invalid-feedback" id="email_error"></div>
                                             </div>
                                             <!-- Password -->
                                             <div class="mb-2 col-md-4">
-                                                <label for="password_dosen" class="form-label">Password</label>
+                                                <label for="password_dosen" class="form-label">Password <span class="text-danger">*</span></label>
                                                 <input type="password" class="form-control" id="password_dosen" name="password_dosen">
                                                 <div class="invalid-feedback" id="password_error"></div>
                                                 <small class="text-muted">Password akan otomatis menggunakan NIDN jika field ini kosong</small>
@@ -160,6 +161,7 @@
                     <tr>
                     <th scope="col">Nama Dosen</th>
                     <th scope="col">NIP/NIDN</th>
+                    <th scope="col">Status Akun</th>
                     <th scope="col">Aksi</th>
                     </tr>
                 </thead>
@@ -168,6 +170,7 @@
                     <tr>
                         <td>{{ $d->nama_dosen}}</td>
                         <td>{{ $d->nidn_dosen}}</td>
+                        <td><x-ui.status-badge :status="$d->status" /></td>
                         <td>
                             <div class="d-flex gap-2">
                                 <a href="{{ route('koordinator.detailDataDosen', ['id' => $d->dosen_id]) }}" class="{{ request()->routeIs('koordinator.detailDataDosen') ? 'active' : '' }}">
@@ -220,12 +223,12 @@
                                                     id="nidn_dosen_{{ $d->dosen_id }}" name="nidn_dosen" 
                                                     value="{{ old('nidn_dosen', $d->nidn_dosen) }}" 
                                                     data-original-db-value="{{ $d->nidn_dosen }}"
-                                                    maxlength="10" pattern="[0-9]{10}" 
-                                                    title="NIDN harus berupa angka dan tepat 10 digit" required>
+                                                    maxlength="18" pattern="[0-9]{18}" 
+                                                    title="NIDN harus berupa angka dan tepat 18 digit" required>
                                                 <div class="invalid-feedback" id="nidn_error_{{ $d->dosen_id }}">
-                                                    @error('nidn_dosen') {{ $message }} @else NIDN harus berupa angka dan tepat 10 digit @enderror
+                                                    @error('nidn_dosen') {{ $message }} @else NIDN harus berupa angka dan tepat 18 digit @enderror
                                                 </div>
-                                                <small class="text-muted">NIDN harus berupa angka dan tepat 10 digit</small>
+                                                <small class="text-muted">NIDN harus berupa angka dan tepat 18 digit</small>
                                             </div>
 
                                             <!-- Status Akun -->
@@ -353,13 +356,31 @@
                 </tbody>
             </table>
         
-            <div class="d-flex justify-content-between align-items-center">
-                <div class="showing-text">
-                    Showing {{ $dosen->firstItem() }} to {{ $dosen->lastItem() }} of {{ $dosen->total() }} entries
+            @if($dosen instanceof \Illuminate\Pagination\LengthAwarePaginator)
+                <div class="d-flex justify-content-between align-items-center">        
+                    <div class="showing-text">            
+                        Showing {{ $dosen->firstItem() ?: 0 }} to {{ $dosen->lastItem() ?: 0 }} of {{ $dosen->total() }} entries        
+                    </div>        
+                    <div class="pagination-links">            
+                        {{ $dosen->appends(['search' => request('search'), 'filter_type' => 'dosen'])
+                            ->links('vendor.pagination.custom_master') }}        
+                    </div>    
                 </div>
-                <div class="pagination-links">
-                    {{ $dosen->appends(['search' => request('search')])->links('vendor.pagination.custom_master') }}
+            @else
+                <div class="d-flex justify-content-between align-items-center">        
+                    <div class="showing-text">            
+                        @if($dosen && $dosen->count() > 0)
+                            Showing {{ $dosen->count() }} entries
+                        @else
+                            No entries found
+                        @endif        
+                    </div>    
                 </div>
-            </div>
+            @endif
         </div>
+    </div>
 </div>
+
+@push('scripts')
+    @vite('resources/js/Koordinator/data_dosen.js')
+@endpush

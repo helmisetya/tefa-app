@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\JoinTefaController;
+use App\Http\Controllers\Dosen\DataProyekController;
 
 
 //Landing Page
@@ -27,8 +28,6 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/register-dosen', [AuthController::class, 'registerDosen'])->name('register-dosen.submit');
 Route::post('/register-profesional', [AuthController::class, 'registerProfesional'])->name('register-profesional.submit');
-
-
 
 require __DIR__.'/dosen.php';
 require __DIR__.'/mahasiswa.php';

@@ -1,3 +1,5 @@
+import { info } from "autoprefixer";
+
 export default {
 
     successMessage(message) {
@@ -28,6 +30,13 @@ export default {
         });
     },
 
+    infoMessage(message) {
+        return Swal.fire({
+            text: message,
+            confirmButtonText: 'OK'
+        });
+    },
+
     confirmationDelete(message) {
         return Swal.fire({
             title: 'Konfirmasi Hapus',
@@ -40,4 +49,6 @@ export default {
             cancelButtonText: 'Batal'
         })
     },
+
+
 }; 

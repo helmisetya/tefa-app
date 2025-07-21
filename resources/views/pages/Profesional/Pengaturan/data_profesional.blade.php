@@ -32,7 +32,6 @@
                     <div class="row mb-4">
                         <div class="col-12 d-flex justify-content-end">
                             <button type="submit" class="btn btn-add">
-                                <i class="bi bi-check-circle me-1"></i>
                                 Simpan Perubahan
                             </button>
                         </div>

@@ -47,7 +47,6 @@ function isValidEmail(email) {
     return emailRegex.test(email);
 }
 
-
 // Check if email exists in database
 function checkEmailExistsAsync(email) {
     return new Promise((resolve, reject) => {
@@ -111,6 +110,8 @@ function validateNama(namaInput) {
         return true;
     }
 }
+
+
 
 // Validate email format
 function validateEmailFormat(emailInput) {
@@ -262,14 +263,14 @@ function tambahProfesional() {
     const profileImgProfesional = document.getElementById('profile_img_profesional');
 
     // Error message elements 
-    const namaError = document.getElementById('nama_error');
-    const statusError = document.getElementById('status_akun_error');
-    const emailError = document.getElementById('email_error');
-    const passwordError = document.getElementById('password_error');
-    const tanggalLahirError = document.getElementById('tanggal_lahir_error');
-    const jenisKelaminError = document.getElementById('jenis_kelamin_error');
-    const teleponError = document.getElementById('telepon_error');
-    const profileImgError = document.getElementById('profile_img_error');
+    const namaError = document.getElementById('nama_profesional_error');
+    const statusError = document.getElementById('status_akun_profesional_error');
+    const emailError = document.getElementById('email_profesional_error');
+    const passwordError = document.getElementById('password_profesional_error');
+    const tanggalLahirError = document.getElementById('tanggal_lahir_profesional_error');
+    const jenisKelaminError = document.getElementById('jenis_kelamin_profesional_error');
+    const teleponError = document.getElementById('telepon_profesional_error');
+    const profileImgError = document.getElementById('profile_img_profesional_error');
 
     // Setup password toggle visibility if available
     setupPasswordToggle();
@@ -321,7 +322,7 @@ function tambahProfesional() {
                 validateNama(namaProfesional);
             });
         }
-
+        
         if (emailProfesional) {
             emailProfesional.addEventListener('blur', function() {
                 validateEmailFormat(emailProfesional);
@@ -349,7 +350,11 @@ function tambahProfesional() {
         
         // Add to the list
         profesionalList.push(profesional);
-        profesionalJsonData.value = JSON.stringify(profesionalList);
+        
+        // PERBAIKAN: Update JSON data dan is_single di sini juga
+        if (profesionalJsonData) {
+            profesionalJsonData.value = JSON.stringify(profesionalList);
+        }
         
         // Handle the image file if exists
         if (profileImgProfesional.files.length > 0) {
@@ -371,6 +376,8 @@ function tambahProfesional() {
         
         // Update the table
         updateProfesionalTable();
+        console.log(`Added profesional: ${profesional.nama_profesional} with index ${index}`);
+        console.log('Current profesionalList:', profesionalList);
     }
 
     // Update the profesional table display
@@ -511,6 +518,7 @@ function tambahProfesional() {
             if (namaError) namaError.textContent = "Nama profesional wajib diisi";
             isValid = false;
         }
+
     
         // Validate Email
         if (emailProfesional && !emailProfesional.value.trim()) {
@@ -594,7 +602,19 @@ function tambahProfesional() {
             
             addProfesionalToList();
             clearForm();
-            if (isSingle) isSingle.value = "0";
+            
+            // PERBAIKAN: Pastikan is_single berubah menjadi "0" 
+            if (isSingle) {
+                isSingle.value = "0";
+                console.log('is_single changed to:', isSingle.value); // Debug log
+            }
+            
+            // PERBAIKAN: Update profesional JSON data 
+            if (profesionalJsonData) {
+                profesionalJsonData.value = JSON.stringify(profesionalList);
+                console.log('Updated profesional data:', profesionalJsonData.value); // Debug log
+            }
+            
         } catch (error) {
             console.error('Validation error:', error);
             btnTambahkanKeDaftarProfesional.disabled = false;
@@ -607,23 +627,47 @@ function tambahProfesional() {
         }
     }
 
-    // Handle form submission
     async function handleFormSubmit(e) {
         e.preventDefault();
         
-        // If there are profesional in the list, submit the form normally
-        if (profesionalList.length > 0 || isSingle.value === "1") {
-            // Show loading state
-            const submitBtn = formTambahProfesional.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...';
+        console.log('Form submit triggered');
+        console.log('is_single value:', isSingle ? isSingle.value : 'undefined');
+        console.log('profesionalList length:', profesionalList.length);
+        console.log('profesionalList data:', profesionalList);
+        
+        // PERBAIKAN: Logika yang lebih jelas
+        if (profesionalList.length > 0) {
+            // Ada data dalam list - gunakan multiple submission
+            if (isSingle) {
+                isSingle.value = "0"; // Pastikan menggunakan multiple mode
             }
             
-            // Submit the form
-            formTambahProfesional.submit();
+            // Update JSON data sebelum submit
+            if (profesionalJsonData) {
+                profesionalJsonData.value = JSON.stringify(profesionalList);
+            }
+            
+            console.log('Submitting multiple profesional data');
+            submitForm();
+            
+        } else if (isSingle && isSingle.value === "1") {
+            // Tidak ada data dalam list, cek apakah form utama terisi untuk single submission
+            const namaFilled = namaProfesional && namaProfesional.value.trim();
+            const emailFilled = emailProfesional && emailProfesional.value.trim();
+            
+            if (namaFilled && emailFilled) {
+                // Form utama terisi - gunakan single submission
+                console.log('Submitting single profesional data');
+                submitForm();
+            } else {
+                // Form utama kosong dan tidak ada data dalam list
+                if (formError) {
+                    formError.textContent = "Mohon isi data profesional atau tambahkan ke daftar terlebih dahulu.";
+                    formError.classList.remove('d-none');
+                }
+            }
         } else {
-            // Show error
+            // Tidak ada data sama sekali
             if (formError) {
                 formError.textContent = "Belum ada profesional yang ditambahkan ke daftar.";
                 formError.classList.remove('d-none');
@@ -631,41 +675,20 @@ function tambahProfesional() {
         }
     }
 
-    // Fungsi untuk menangani error validasi dari server
-    function handleValidationErrors(errors) {
-        // Tampilkan error untuk setiap field
-        for (const field in errors) {
-            const input = document.getElementById(`${field}_${profesionalId}`);
-            if (input) {
-                input.classList.add('is-invalid');
-                
-                // Tampilkan pesan error di bawah field
-                const errorElement = input.nextElementSibling;
-                if (errorElement && errorElement.classList.contains('invalid-feedback')) {
-                    errorElement.textContent = errors[field][0];
-                } else {
-                    const errorDiv = document.createElement('div');
-                    errorDiv.classList.add('invalid-feedback');
-                    errorDiv.textContent = errors[field][0];
-                    input.parentNode.appendChild(errorDiv);
-                }
-            }
-        }
-        
-        // Tampilkan pesan error umum
-        if (formErrorContainer) {
-            formErrorContainer.textContent = "Terdapat kesalahan pada form. Mohon periksa kembali data yang dimasukkan.";
-            formErrorContainer.classList.remove('d-none');
-        }
-        
-        // Scroll ke error pertama
-        const firstInvalid = form.querySelector('.is-invalid');
-        if (firstInvalid) {
-            firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            firstInvalid.focus();
-        }
+    function submitForm() {
+    // Show loading state
+    const submitBtn = formTambahProfesional.querySelector('button[type="submit"]');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...';
     }
+    
+    // Submit the form
+    formTambahProfesional.submit();
 }
+}
+
+
 
 /**
  * Edit Profesional Functionality
@@ -707,7 +730,6 @@ function editProfesional() {
             });
         }
         
-        
         if (emailInput) {
             emailInput.addEventListener('blur', function() {
                 validateEmailFormat(emailInput);
@@ -742,7 +764,6 @@ function editProfesional() {
                 const namaValid = validateNama(namaInput);
                 isValid = isValid && namaValid;
             }
-            
             
             // Email validation ONLY if changed
             if (emailInput && emailInput.value !== emailInput.getAttribute('data-original-value')) {

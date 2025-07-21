@@ -19,37 +19,86 @@ class DataProyekController extends Controller
 
         return $dosenId;
     }
-    public function getDataProyek(Request $request)
-    {
 
+    public function getDefaultProject()
+    {
         $dosenId = $this->getDosenId();
         
-        // Query dasar untuk mengambil proyek
-        $query = DB::table('m_proyek')
+        if (!$dosenId) {
+            return null;
+        }
+        
+        // Ambil semua proyek yang bisa diakses dosen
+        $proyekList = DB::table('m_proyek')
             ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
-            ->join('m_jenis_proyek', 'm_proyek.jenis_proyek_id', '=', 'm_jenis_proyek.jenis_proyek_id')
             ->leftJoin('t_project_leader', 'm_proyek.proyek_id', '=', 't_project_leader.proyek_id')
             ->select(
                 'm_proyek.proyek_id',
                 'm_proyek.nama_proyek',
-                'm_proyek.deskripsi_proyek',
-                'm_proyek.tanggal_mulai',
-                'm_proyek.tanggal_selesai',
+                'm_proyek.status_proyek',
+                'm_proyek.updated_at',
+                'd_mitra_proyek.nama_mitra'
+            )
+            ->whereNull('m_proyek.deleted_at')
+            ->where(function($query) use ($dosenId) {
+                $query->where(function($q) use ($dosenId) {
+                    $q->where('t_project_leader.leader_type', 'Dosen')
+                    ->where('t_project_leader.leader_id', $dosenId);
+                })
+                ->orWhereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_member_dosen')
+                        ->whereRaw('t_project_member_dosen.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_member_dosen.dosen_id', $dosenId)
+                        ->whereNull('t_project_member_dosen.deleted_at');
+                });
+            })
+            ->get();
+        
+        if ($proyekList->isEmpty()) {
+            return null;
+        }
+        
+        // Priority 1: Cari proyek yang sedang "In Progress"
+        $inProgressProjects = $proyekList->where('status_proyek', 'In Progress');
+        
+        if ($inProgressProjects->count() > 0) {
+            // Jika ada lebih dari 1 proyek In Progress, pilih yang paling baru di-update
+            return $inProgressProjects->sortByDesc('updated_at')->first();
+        }
+        
+        // Priority 2: Jika tidak ada yang In Progress, pilih proyek terakhir yang di-update
+        return $proyekList->sortByDesc('updated_at')->first();
+    }
+
+    public function searchProyek(Request $request)
+    {
+        $dosenId = $this->getDosenId();
+        $search = $request->get('q');
+        
+        if (!$dosenId) {
+            return response()->json(['results' => []]);
+        }
+        
+        $query = DB::table('m_proyek')
+            ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
+            ->leftJoin('t_project_leader', 'm_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+            ->select(
+                'm_proyek.proyek_id',
+                'm_proyek.nama_proyek',
                 'm_proyek.status_proyek',
                 'd_mitra_proyek.nama_mitra',
-                'm_jenis_proyek.nama_jenis_proyek',
                 DB::raw("CASE 
                     WHEN t_project_leader.leader_type = 'Dosen' AND t_project_leader.leader_id = '$dosenId' THEN 'Project Leader'
                     ELSE 'Anggota'
                 END as peran")
             )
             ->whereNull('m_proyek.deleted_at')
-            ->where(function($query) use ($dosenId) {
-                $query->where(function($q) use ($dosenId) {
+            ->where(function($queryAccess) use ($dosenId) {
+                $queryAccess->where(function($q) use ($dosenId) {
                     $q->where('t_project_leader.leader_type', 'Dosen')
                       ->where('t_project_leader.leader_id', $dosenId);
                 })
-                // ATAU proyek dimana dosen menjadi anggota
                 ->orWhereExists(function($subquery) use ($dosenId) {
                     $subquery->select(DB::raw(1))
                         ->from('t_project_member_dosen')
@@ -58,24 +107,99 @@ class DataProyekController extends Controller
                         ->whereNull('t_project_member_dosen.deleted_at');
                 });
             });
-    
-        $search = $request->search;
-    
-        // Filter pencarian jika ada
-        if ($request->has('search') && !empty($request->search)) {
-            $query->where(function ($q) use ($search) {
+        
+        if ($search) {
+            $query->where(function($q) use ($search) {
                 $q->where('m_proyek.nama_proyek', 'like', '%' . $search . '%')
                   ->orWhere('d_mitra_proyek.nama_mitra', 'like', '%' . $search . '%');
             });
         }
-    
-        // Ambil data dengan paginasi
-        $data = $query->orderBy('m_proyek.created_at', 'desc')->paginate(10);
         
-        return view('pages.Dosen.DataProyek.table_data_proyek', compact('data', 'search'), [
-            'titleSidebar' => 'Data Proyek',
-        ]);
+        $projects = $query->orderBy('m_proyek.nama_proyek', 'asc')
+                         ->limit(50)
+                         ->get();
+        
+        $results = $projects->map(function($project) {
+            return [
+                'id' => $project->proyek_id,
+                'text' => $project->nama_proyek,
+                'status' => $project->status_proyek,
+                'mitra' => $project->nama_mitra,
+                'peran' => $project->peran
+            ];
+        });
+        
+        return response()->json(['results' => $results]);
     }
+
+
+    public function getDataProyek(Request $request){
+        $dosenId = $this->getDosenId();
+        
+        // Cek apakah dosen memiliki proyek
+        $hasAnyProject = DB::table('m_proyek')
+            ->whereNull('deleted_at')
+            ->where(function($query) use ($dosenId) {
+                $query->whereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_leader')
+                        ->whereRaw('t_project_leader.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_leader.leader_type', 'Dosen')
+                        ->where('t_project_leader.leader_id', $dosenId);
+                })
+                ->orWhereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_member_dosen')
+                        ->whereRaw('t_project_member_dosen.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_member_dosen.dosen_id', $dosenId)
+                        ->whereNull('t_project_member_dosen.deleted_at');
+                });
+            })
+            ->exists();
+        
+        // Jika tidak punya proyek sama sekali, tampilkan halaman kosong
+        if (!$hasAnyProject) {
+            return view('pages.Dosen.DataProyek.no_project', [
+                'titleSidebar' => 'Data Proyek',
+            ]);
+        }
+        
+        // Ambil proyek aktif dari session
+        $activeProyekId = session('active_proyek_id');
+        
+        // Jika ada proyek aktif, redirect ke detail proyek tersebut
+        if ($activeProyekId) {
+            // Validasi apakah dosen memiliki akses ke proyek aktif ini
+            $hasAccess = DB::table('m_proyek')
+                ->where('proyek_id', $activeProyekId)
+                ->whereNull('deleted_at')
+                ->where(function($query) use ($dosenId) {
+                    $query->whereExists(function($subquery) use ($dosenId) {
+                        $subquery->select(DB::raw(1))
+                            ->from('t_project_leader')
+                            ->whereRaw('t_project_leader.proyek_id = m_proyek.proyek_id')
+                            ->where('t_project_leader.leader_type', 'Dosen')
+                            ->where('t_project_leader.leader_id', $dosenId);
+                    })
+                    ->orWhereExists(function($subquery) use ($dosenId) {
+                        $subquery->select(DB::raw(1))
+                            ->from('t_project_member_dosen')
+                            ->whereRaw('t_project_member_dosen.proyek_id = m_proyek.proyek_id')
+                            ->where('t_project_member_dosen.dosen_id', $dosenId)
+                            ->whereNull('t_project_member_dosen.deleted_at');
+                    });
+                })
+                ->exists();
+            
+            if ($hasAccess) {
+                return redirect()->route('dosen.detailProyek', $activeProyekId);
+            }
+        }
+        
+        // Jika tidak ada proyek aktif atau tidak memiliki akses, tampilkan tabel proyek
+        return $this->showTableDataProyek($request);
+    }
+
     
     public function detailProyek($id, Request $request)
     {
@@ -141,12 +265,11 @@ class DataProyekController extends Controller
                 ->get();
         }
          
-
         //Anggota Proyek Dan Leader
-            $projectLeader = DB::table('t_project_leader')
-            ->where('proyek_id', $id)
-            ->first();
-            
+        $projectLeader = DB::table('t_project_leader')
+        ->where('proyek_id', $id)
+        ->first();
+        
         $leaderInfo = null;
         
         if ($projectLeader) {
@@ -187,7 +310,8 @@ class DataProyekController extends Controller
         ]);
     }
 
-    public function updateDataProyek(Request $request, $proyekId){
+    public function updateDataProyek(Request $request, $proyekId)
+    {
         $request->validate([
             'mitra_id'          => 'required|uuid',
             'jenis_proyek'      => 'required|uuid',
@@ -195,18 +319,36 @@ class DataProyekController extends Controller
             'status_proyek'     => 'required|string|max:50',
             'tanggal_mulai'     => 'required|date',
             'tanggal_selesai'   => 'required|date|after_or_equal:tanggal_mulai',
-            'dana_pendanaan'    => 'nullable|numeric',
+            'link_github'       => 'nullable|url|max:255',
+            'link_drive'        => 'nullable|url|max:255',
             'deskripsi_proyek'  => 'nullable|string|max:1000',
         ]);
-    
-        DB::beginTransaction();
-    
-        try {
-            $danaPendanaan = $request->input('dana_pendanaan');
-            if (is_string($danaPendanaan)) {
-                $danaPendanaan = str_replace(['.', ','], ['', '.'], $danaPendanaan);
+
+        // Check if user has permission to update this project
+        $dosenId = session('dosen_id');
+        $isLeader = DB::table('t_project_leader')
+            ->where('proyek_id', $proyekId)
+            ->where('leader_type', 'Dosen')
+            ->where('leader_id', $dosenId)
+            ->exists();
+
+        if (!$isLeader) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki izin untuk mengubah proyek ini'
+                ], 403);
             }
-    
+            
+            return redirect()->back()
+                ->with('error', 'Anda tidak memiliki izin untuk mengubah proyek ini')
+                ->with('section_error', 'detail_proyek');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            // Update hanya field yang boleh diubah oleh Project Leader
             DB::table('m_proyek')
                 ->where('proyek_id', $proyekId)
                 ->update([
@@ -217,24 +359,45 @@ class DataProyekController extends Controller
                     'status_proyek'    => $request->input('status_proyek'),
                     'tanggal_mulai'    => $request->input('tanggal_mulai'),
                     'tanggal_selesai'  => $request->input('tanggal_selesai'),
-                    'dana_pendanaan'   => $danaPendanaan,
+                    'link_github'      => $request->input('link_github'),
+                    'link_drive'       => $request->input('link_drive'),
                     'updated_at'       => now(),
                     'updated_by'       => session('user_id'),
                 ]);
-    
+
             DB::commit();
-            return redirect()->back()
-            ->with('success', 'Data proyek berhasil diperbarui.')
-            ->with('section_error', 'detail_proyek');
+            
+            // Handle AJAX requests
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Data proyek berhasil diperbarui'
+                ]);
+            }
+            
+            // Handle regular form submissions
+            return redirect()->route('dosen.detailProyek', $proyekId)
+                ->with('success', 'Data proyek berhasil diperbarui.')
+                ->with('section_error', 'detail_proyek');
+                
         } catch (\Exception $e) {
             DB::rollBack();
+            
+            // Handle AJAX requests
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memperbarui proyek: ' . $e->getMessage()
+                ], 500);
+            }
+            
+            // Handle regular form submissions
             return redirect()->back()
-            ->with('error', 'Gagal memperbarui proyek: ' . $e->getMessage()
-            ->with('section_error', 'detail_proyek'));
+                ->with('error', 'Gagal memperbarui proyek: ' . $e->getMessage())
+                ->with('section_error', 'detail_proyek');
         }
     }
 
-    // UNTUK ANGGOTA PROYEK
     private function getAnggotaDosen($proyekId){
         return DB::table('t_project_member_dosen')
             ->join('d_dosen', 't_project_member_dosen.dosen_id', '=', 'd_dosen.dosen_id')
@@ -372,5 +535,91 @@ class DataProyekController extends Controller
                 ->with('error', 'Gagal menghapus anggota dosen: ' . $e->getMessage())
                 ->with('section_error', 'anggota_proyek');
         }
+    }
+
+    public function getProyekForDropdown()
+    {
+        $dosenId = $this->getDosenId();
+        
+        if (!$dosenId) {
+            return collect([]);
+        }
+        
+        return DB::table('m_proyek')
+            ->join('d_mitra_proyek', 'm_proyek.mitra_proyek_id', '=', 'd_mitra_proyek.mitra_proyek_id')
+            ->leftJoin('t_project_leader', 'm_proyek.proyek_id', '=', 't_project_leader.proyek_id')
+            ->select(
+                'm_proyek.proyek_id',
+                'm_proyek.nama_proyek',
+                'm_proyek.status_proyek',
+                'd_mitra_proyek.nama_mitra',
+                DB::raw("CASE 
+                    WHEN t_project_leader.leader_type = 'Dosen' AND t_project_leader.leader_id = '$dosenId' THEN 'Project Leader'
+                    ELSE 'Anggota'
+                END as peran")
+            )
+            ->whereNull('m_proyek.deleted_at')
+            ->where(function($query) use ($dosenId) {
+                $query->where(function($q) use ($dosenId) {
+                    $q->where('t_project_leader.leader_type', 'Dosen')
+                    ->where('t_project_leader.leader_id', $dosenId);
+                })
+                ->orWhereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_member_dosen')
+                        ->whereRaw('t_project_member_dosen.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_member_dosen.dosen_id', $dosenId)
+                        ->whereNull('t_project_member_dosen.deleted_at');
+                });
+            })
+            ->orderBy('m_proyek.nama_proyek', 'asc')
+            ->get();
+    }
+
+    public function setActiveProject(Request $request)
+    {
+        $request->validate([
+            'proyek_id' => 'required|uuid'
+        ]);
+        
+        $dosenId = $this->getDosenId();
+        $proyekId = $request->proyek_id;
+        
+        // Validasi apakah dosen memiliki akses ke proyek ini
+        $hasAccess = DB::table('m_proyek')
+            ->where('proyek_id', $proyekId)
+            ->whereNull('deleted_at')
+            ->where(function($query) use ($dosenId) {
+                $query->whereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_leader')
+                        ->whereRaw('t_project_leader.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_leader.leader_type', 'Dosen')
+                        ->where('t_project_leader.leader_id', $dosenId);
+                })
+                ->orWhereExists(function($subquery) use ($dosenId) {
+                    $subquery->select(DB::raw(1))
+                        ->from('t_project_member_dosen')
+                        ->whereRaw('t_project_member_dosen.proyek_id = m_proyek.proyek_id')
+                        ->where('t_project_member_dosen.dosen_id', $dosenId)
+                        ->whereNull('t_project_member_dosen.deleted_at');
+                });
+            })
+            ->exists();
+        
+        if (!$hasAccess) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke proyek ini'
+            ], 403);
+        }
+        
+        // Simpan ke session
+        session(['active_proyek_id' => $proyekId]);
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Proyek aktif berhasil diubah'
+        ]);
     }
 }

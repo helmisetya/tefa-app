@@ -82,6 +82,30 @@
                         </div>
                     </div>
 
+                    <!-- Link GitHub -->
+                    <div class="mb-3 row align-items-center">
+                        <label for="link_github" class="col-md-3 col-form-label">
+                            Repo Sistem
+                        </label>
+                        <div class="col-md-9">
+                            <input type="url" class="form-control form-selection" id="link_github" name="link_github" disabled value="{{ $proyek->link_github }}" placeholder="https://github.com/username/repository">
+                            <div class="field-error" id="link_github_error" style="display: none;"></div>
+                             <small class="text-muted" style="font-size:12px;">Link repository untuk aplikasi yang dikembangkan. Bisa link repository pada Github</small>
+                        </div>
+                    </div>
+
+                    <!-- Link Google Drive -->
+                    <div class="mb-3 row align-items-center">
+                        <label for="link_drive" class="col-md-3 col-form-label">
+                            Repo Dokumen
+                        </label>
+                        <div class="col-md-9">
+                            <input type="url" class="form-control form-selection" id="link_drive" name="link_drive" disabled value="{{ $proyek->link_drive }}" placeholder="https://drive.google.com/drive/folders/...">
+                            <div class="field-error" id="link_drive_error" style="display: none;"></div>
+                            <small class="text-muted" style="font-size:12px;">Link repository untuk dokumen proyek. Bisa link share folder pada Google Drive</small>
+                        </div>
+                    </div>                    
+
                     <!-- Deskripsi Proyek -->
                     <div class="mb-3 row align-items-center">
                         <label for="deskripsi_proyek" class="col-md-3 col-form-label">Deskripsi Proyek</label>

@@ -142,7 +142,7 @@ class DataMahasiswaController extends Controller
             ->orderBy('nama_bidang_keahlian', 'asc')
             ->get();
 
-        return view('pages.Koordinator.DataMahasiswa.kelola_data_mahasiswa', compact(
+        return view('pages.Koordinator.data_user', compact(
             'mahasiswa', 
             'search', 
             'partisipasiMahasiswa', 
@@ -157,266 +157,310 @@ class DataMahasiswaController extends Controller
     public function tambahDataMahasiswa(Request $request){
         try {
             $isSingle = $request->input('is_single') === '1';
+            $mahasiswaData = json_decode($request->input('mahasiswa_data'), true);
             
-            if ($isSingle) {
-                $request->validate([
-                    'nama_mahasiswa' => 'required|string|max:255',
-                    'nim_mahasiswa' => 'required|string|unique:d_mahasiswa,nim_mahasiswa',
-                    'email_mahasiswa' => 'required|email|unique:d_user,email',
-                    'status_akun_mahasiswa' => 'required|in:Active,Rejected,Pending,Disabled', 
-                    'profile_img_mahasiswa' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', 
-                    'telepon_mahasiswa' => 'nullable|string|max:20',
-                    'tanggal_lahir_mahasiswa' => 'nullable|date',
-                    'jenis_kelamin_mahasiswa' => 'nullable|in:Laki-Laki,Perempuan',
-                    'github' => 'nullable|string|max:255',
-                    'linkedin' => 'nullable|string|max:255',
-                    'doc_cv' => 'nullable|file|mimes:pdf,doc,docx|max:2048',
-                    'doc_ktp' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-                    'doc_ktm' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
-                ], 
-                [
-                    'email_mahasiswa.unique' => 'Email sudah terdaftar dalam sistem.',
-                    'nim_mahasiswa.unique' => 'NIDN sudah terdaftar dalam sistem.',
-                    'nama_mahasiswa.required' => 'Nama mahasiswa harus diisi.',
-                    'nim_mahasiswa.required' => 'NIDN harus diisi.',
-                    'email_mahasiswa.required' => 'Email harus diisi.',
-                    'email_mahasiswa.email' => 'Format email tidak valid.',
-                    'status_akun_mahasiswa.required' => 'Status harus diisi.',
-                    'profile_img_mahasiswa.image' => 'File harus berupa gambar.',
-                    'profile_img_mahasiswa.mimes' => 'Format gambar tidak valid. Hanya jpeg, png, jpg, gif yang diperbolehkan.',
-                    'profile_img_mahasiswa.max' => 'Ukuran gambar terlalu besar. Maksimal 2MB.',
-                    'doc_cv.mimes' => 'Format CV tidak valid. Hanya pdf, doc, docx yang diperbolehkan.',
-                    'doc_cv.max' => 'Ukuran CV terlalu besar. Maksimal 2MB.',
-                    'doc_ktp.mimes' => 'Format KTP tidak valid. Hanya pdf, jpg, jpeg, png yang diperbolehkan.',
-                    'doc_ktp.max' => 'Ukuran KTP terlalu besar. Maksimal 2MB.',
-                    'doc_ktm.mimes' => 'Format KTM tidak valid. Hanya pdf, jpg, jpeg, png yang diperbolehkan.',
-                    'doc_ktm.max' => 'Ukuran KTM terlalu besar. Maksimal 2MB.',
-                ]);
-    
-                $nimExists = DB::table('d_mahasiswa')->where('nim_mahasiswa', $request->input('nim_mahasiswa'))->exists();
-                $emailExists = DB::table('d_user')->where('email', $request->input('email_mahasiswa'))->exists();
+
+            $hasListData = !empty($mahasiswaData) && is_array($mahasiswaData);
+            $hasFormData = $request->filled('nama_mahasiswa') && 
+                        $request->filled('nim_mahasiswa') && 
+                        $request->filled('email_mahasiswa') &&
+                        $request->filled('program_studi_mahasiswa') &&
+                        $request->filled('kelas_mahasiswa') &&
+                        $request->filled('angkatan_mahasiswa');
+            
+            if ($hasListData) {
+                return $this->handleMultipleMahasiswaSubmission($request, $mahasiswaData);
+                
+            } elseif ($hasFormData) {
+                return $this->handleSingleMahasiswaSubmission($request);
+                
+            } else {
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+                    ->with('error', 'Tidak ada data mahasiswa yang valid untuk ditambahkan.');
+            }
+            
+        } catch (\Exception $e) {
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    private function handleSingleMahasiswaSubmission(Request $request)
+    {
+        $request->validate([
+            'nama_mahasiswa' => 'required|string|max:255',
+            'nim_mahasiswa' => 'required|string|size:10|regex:/^[0-9]{10}$/|unique:d_mahasiswa,nim_mahasiswa',
+            'email_mahasiswa' => 'required|email|unique:d_user,email',
+            'status_akun_mahasiswa' => 'required|in:Active,Rejected,Pending,Disabled',
+            'angkatan_mahasiswa' => 'required|string|size:4|regex:/^[0-9]{4}$/',
+            'kelas_mahasiswa' => 'required|string|max:10',
+            'program_studi_mahasiswa' => 'required|in:D4 Teknik Informatika,D4 Sistem Informasi Bisnis',
+            'password_mahasiswa' => 'nullable|string|min:6',
+            'profile_img_mahasiswa' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', 
+            'telepon_mahasiswa' => 'nullable|string|max:20',
+            'tanggal_lahir_mahasiswa' => 'nullable|date',
+            'jenis_kelamin_mahasiswa' => 'nullable|in:Laki-Laki,Perempuan',
+            'github' => 'nullable|string|max:255',
+            'linkedin' => 'nullable|string|max:255',
+            'doc_cv' => 'nullable|file|mimes:pdf,doc,docx|max:2048',
+            'doc_ktp' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
+            'doc_ktm' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
+        ], 
+        [
+            'email_mahasiswa.unique' => 'Email sudah terdaftar dalam sistem.',
+            'nim_mahasiswa.unique' => 'NIM sudah terdaftar dalam sistem.',
+            'nim_mahasiswa.size' => 'NIM harus tepat 10 digit.',
+            'nim_mahasiswa.regex' => 'NIM harus berupa angka.',
+            'angkatan_mahasiswa.size' => 'Tahun masuk harus tepat 4 digit.',
+            'angkatan_mahasiswa.regex' => 'Tahun masuk harus berupa angka.',
+            'nama_mahasiswa.required' => 'Nama mahasiswa harus diisi.',
+            'nim_mahasiswa.required' => 'NIM harus diisi.',
+            'email_mahasiswa.required' => 'Email harus diisi.',
+            'email_mahasiswa.email' => 'Format email tidak valid.',
+            'status_akun_mahasiswa.required' => 'Status harus diisi.',
+            'angkatan_mahasiswa.required' => 'Tahun masuk harus diisi.',
+            'kelas_mahasiswa.required' => 'Kelas harus diisi.',
+            'program_studi_mahasiswa.required' => 'Program studi harus diisi.',
+            'profile_img_mahasiswa.image' => 'File harus berupa gambar.',
+            'profile_img_mahasiswa.mimes' => 'Format gambar tidak valid. Hanya jpeg, png, jpg, gif yang diperbolehkan.',
+            'profile_img_mahasiswa.max' => 'Ukuran gambar terlalu besar. Maksimal 2MB.',
+            'doc_cv.mimes' => 'Format CV tidak valid. Hanya pdf, doc, docx yang diperbolehkan.',
+            'doc_cv.max' => 'Ukuran CV terlalu besar. Maksimal 2MB.',
+            'doc_ktp.mimes' => 'Format KTP tidak valid. Hanya pdf, jpg, jpeg, png yang diperbolehkan.',
+            'doc_ktp.max' => 'Ukuran KTP terlalu besar. Maksimal 2MB.',
+            'doc_ktm.mimes' => 'Format KTM tidak valid. Hanya pdf, jpg, jpeg, png yang diperbolehkan.',
+            'doc_ktm.max' => 'Ukuran KTM terlalu besar. Maksimal 2MB.',
+        ]);
+
+        // Double check untuk duplikasi
+        $nimExists = DB::table('d_mahasiswa')->where('nim_mahasiswa', $request->input('nim_mahasiswa'))->exists();
+        $emailExists = DB::table('d_user')->where('email', $request->input('email_mahasiswa'))->exists();
+        
+        if ($nimExists) {
+            return back()->withInput()->withErrors(['nim_mahasiswa' => 'NIM sudah ada di daftar data mahasiswa.']);
+        }
+        
+        if ($emailExists) {
+            return back()->withInput()->withErrors(['email_mahasiswa' => 'Email sudah ada di daftar data mahasiswa.']);
+        }
+        
+        $userId = Str::uuid();
+        $mahasiswaId = Str::uuid();
+        DB::beginTransaction();
+        
+        try {
+            DB::table('d_user')->insert([
+                'user_id' => $userId,
+                'email' => $request->input('email_mahasiswa'),
+                'password' => bcrypt($request->input('password_mahasiswa') ?: $request->input('nim_mahasiswa')),
+                'role' => 'Mahasiswa',
+                'status' => $request->input('status_akun_mahasiswa', 'Active'), 
+                'created_by' => session('user_id'),
+                'created_at' => now(),
+            ]);
+
+            $tanggalLahir = null;
+            if ($request->filled('tanggal_lahir_mahasiswa')) {
+                $tanggalLahir = date('Y-m-d', strtotime($request->input('tanggal_lahir_mahasiswa')));
+            }
+            
+            $mahasiswaData = [
+                'mahasiswa_id' => $mahasiswaId,
+                'user_id' => $userId,
+                'nama_mahasiswa' => $request->input('nama_mahasiswa'),
+                'nim_mahasiswa' => $request->input('nim_mahasiswa'),
+                'angkatan_mahasiswa' => $request->input('angkatan_mahasiswa'),
+                'kelas_mahasiswa' => $request->input('kelas_mahasiswa'),
+                'program_studi_mahasiswa' => $request->input('program_studi_mahasiswa'),
+                'tanggal_lahir_mahasiswa' => $tanggalLahir,
+                'jenis_kelamin_mahasiswa' => $request->input('jenis_kelamin_mahasiswa') ?: null,
+                'telepon_mahasiswa' => $request->input('telepon_mahasiswa') ?: null,
+                'github' => $request->input('github') ?: null,
+                'linkedin' => $request->input('linkedin') ?: null,
+                'created_at' => now(),
+                'created_by' => session('user_id'),
+            ];
+            
+            // Handle file uploads
+            $fileFields = [
+                'profile_img_mahasiswa' => 'uploads/profile_mahasiswa',
+                'doc_cv' => 'uploads/doc_cv',
+                'doc_ktp' => 'uploads/doc_ktp',
+                'doc_ktm' => 'uploads/doc_ktm'
+            ];
+
+            foreach ($fileFields as $fieldName => $uploadPath) {
+                if ($request->hasFile($fieldName)) {
+                    $file = $request->file($fieldName);
+                    
+                    if ($file->isValid()) {
+                        $fullUploadPath = public_path($uploadPath);
+                        if (!is_dir($fullUploadPath)) {
+                            mkdir($fullUploadPath, 0777, true);
+                        }
+                        
+                        $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                        
+                        if ($file->move($fullUploadPath, $filename)) {
+                            $mahasiswaData[$fieldName] = $uploadPath . '/' . $filename;
+                        } else {
+                            throw new \Exception("Failed to move uploaded file: $fieldName");
+                        }
+                    } else {
+                        throw new \Exception("Uploaded file is not valid: $fieldName");
+                    }
+                }
+            }
+            
+            DB::table('d_mahasiswa')->insert($mahasiswaData);
+            DB::commit();
+            
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+            ->with('success', 'Data mahasiswa berhasil ditambahkan.');
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+            ->with('error', 'Gagal menambahkan data: ' . $e->getMessage());
+        }
+    }
+
+    private function handleMultipleMahasiswaSubmission(Request $request, $mahasiswaData)
+    {
+        if (empty($mahasiswaData)) {
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+            ->with('error', 'Tidak ada data mahasiswa untuk ditambahkan.');
+        }
+        
+        DB::beginTransaction();
+        try {
+            $insertedCount = 0;
+            $errors = [];
+            
+            foreach ($mahasiswaData as $index => $mahasiswa) {
+                // Validasi data required
+                $requiredFields = ['nama_mahasiswa', 'nim_mahasiswa', 'email_mahasiswa', 'program_studi_mahasiswa', 'kelas_mahasiswa', 'angkatan_mahasiswa'];
+                $missingFields = [];
+                
+                foreach ($requiredFields as $field) {
+                    if (empty($mahasiswa[$field])) {
+                        $missingFields[] = $field;
+                    }
+                }
+                
+                if (!empty($missingFields)) {
+                    array_push($errors, 'Data mahasiswa tidak lengkap: ' . ($mahasiswa['nama_mahasiswa'] ?? 'Unnamed') . ' - Missing: ' . implode(', ', $missingFields));
+                    continue;
+                }
+                
+                // Validasi format NIM (10 digit)
+                if (!preg_match('/^[0-9]{10}$/', $mahasiswa['nim_mahasiswa'])) {
+                    array_push($errors, 'NIM ' . $mahasiswa['nim_mahasiswa'] . ' harus berupa 10 digit angka.');
+                    continue;
+                }
+                
+                // Validasi format angkatan (4 digit)
+                if (!preg_match('/^[0-9]{4}$/', $mahasiswa['angkatan_mahasiswa'])) {
+                    array_push($errors, 'Tahun masuk ' . $mahasiswa['angkatan_mahasiswa'] . ' harus berupa 4 digit angka.');
+                    continue;
+                }
+                
+                // Validasi email format
+                if (!filter_var($mahasiswa['email_mahasiswa'], FILTER_VALIDATE_EMAIL)) {
+                    array_push($errors, 'Format email ' . $mahasiswa['email_mahasiswa'] . ' tidak valid.');
+                    continue;
+                }
+                
+                // Check duplikasi di database
+                $nimExists = DB::table('d_mahasiswa')->where('nim_mahasiswa', $mahasiswa['nim_mahasiswa'])->exists();
+                $emailExists = DB::table('d_user')->where('email', $mahasiswa['email_mahasiswa'])->exists();
                 
                 if ($nimExists) {
-                    return back()->withInput()->withErrors(['nim_mahasiswa' => 'NIDN sudah ada di daftar data mahasiswa.']);
-                } else if ($emailExists) {
-                    return back()->withInput()->withErrors(['email_mahasiswa' => 'Email sudah ada di daftar data mahasiswa.']);
+                    array_push($errors, 'NIM ' . $mahasiswa['nim_mahasiswa'] . ' sudah terdaftar.');
+                    continue;
+                }
+                
+                if ($emailExists) {
+                    array_push($errors, 'Email ' . $mahasiswa['email_mahasiswa'] . ' sudah terdaftar.');
+                    continue;
                 }
                 
                 $userId = Str::uuid();
                 $mahasiswaId = Str::uuid();
-                DB::beginTransaction();
                 
-                try {
-                    DB::table('d_user')->insert([
-                        'user_id' => $userId,
-                        'email' => $request->input('email_mahasiswa'),
-                        'password' => bcrypt($request->input('password_mahasiswa') ?: $request->input('nim_mahasiswa')),
-                        'role' => 'Mahasiswa',
-                        'status' => $request->input('status_akun_mahasiswa', 'Active'), 
-                        'created_by' => session('user_id'),
-                    ]);
+                // Insert user
+                DB::table('d_user')->insert([
+                    'user_id' => $userId,
+                    'email' => $mahasiswa['email_mahasiswa'],
+                    'password' => bcrypt($mahasiswa['password_mahasiswa'] ?: $mahasiswa['nim_mahasiswa']), 
+                    'role' => 'Mahasiswa',
+                    'status' => $mahasiswa['status_akun_mahasiswa'] ?? 'Active', 
+                    'created_at' => now(),
+                    'created_by' => session('user_id'),
+                ]);
 
-                    $tanggalLahir = null;
-                    if (!empty($request->input('tanggal_lahir_mahasiswa'))) {
-                        $tanggalLahir = date('Y-m-d', strtotime($request->input('tanggal_lahir_mahasiswa')));
-                    }
-                    
-                    $mahasiswaData = [
-                        'mahasiswa_id' => $mahasiswaId,
-                        'user_id' => $userId,
-                        'nama_mahasiswa' => $request->input('nama_mahasiswa'),
-                        'nim_mahasiswa' => $request->input('nim_mahasiswa'),
-                        'tanggal_lahir_mahasiswa' => $tanggalLahir,
-                        'jenis_kelamin_mahasiswa' => $request->input('jenis_kelamin_mahasiswa') ?: null,
-                        'telepon_mahasiswa' => $request->input('telepon_mahasiswa') ?: null,
-                        'github' => $request->input('github') ?: null,
-                        'linkedin' => $request->input('linkedin') ?: null,
-                        'status_akun_mahasiswa' => $request->input('status_akun_mahasiswa', 'Active'),
-                        'created_at' => now(),
-                        'created_by' => session('user_id'),
-                    ];
-                    
-                    // Handle file uploads
-                    $fileFields = [
-                        'profile_img_mahasiswa' => 'uploads/profile_mahasiswa',
-                        'doc_cv' => 'uploads/doc_cv',
-                        'doc_ktp' => 'uploads/doc_ktp',
-                        'doc_ktm' => 'uploads/doc_ktm'
-                    ];
-
-                    foreach ($fileFields as $fieldName => $uploadPath) {
-                        if ($request->hasFile($fieldName)) {
-                            $file = $request->file($fieldName);
-                            
-                            if ($file->isValid()) {
-                                $fullUploadPath = public_path($uploadPath);
-                                if (!is_dir($fullUploadPath)) {
-                                    mkdir($fullUploadPath, 0777, true);
-                                }
-                                
-                                $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                                
-                                if ($file->move($fullUploadPath, $filename)) {
-                                    $mahasiswaData[$fieldName] = $uploadPath . '/' . $filename;
-                                } else {
-                                    throw new \Exception("Failed to move uploaded file: $fieldName");
-                                }
-                            } else {
-                                throw new \Exception("Uploaded file is not valid: $fieldName");
-                            }
-                        }
-                    }
-                    
-                    DB::table('d_mahasiswa')->insert($mahasiswaData);
-                    DB::commit();
-                    return redirect()->route('koordinator.dataMahasiswa')->with('success', 'Data mahasiswa berhasil ditambahkan.');
-                } catch (\Exception $e) {
-                    DB::rollBack();
-                    \Log::error('Error adding mahasiswa data', [
-                        'error' => $e->getMessage(),
-                        'trace' => $e->getTraceAsString()
-                    ]);
-                    return redirect()->route('koordinator.dataMahasiswa')->with('error', 'Gagal menambahkan data: ' . $e->getMessage());
-                }
-            } else {
-                $mahasiswaData = json_decode($request->input('mahasiswa_data'), true);
-                if (empty($mahasiswaData)) {
-                    return redirect()->route('koordinator.dataMahasiswa')->with('error', 'Tidak ada data mahasiswa untuk ditambahkan.');
+                $tanggalLahir = null;
+                if (!empty($mahasiswa['tanggal_lahir_mahasiswa'])) {
+                    $tanggalLahir = date('Y-m-d', strtotime($mahasiswa['tanggal_lahir_mahasiswa']));
                 }
                 
-                DB::beginTransaction();
-                try {
-                    $insertedCount = 0;
-                    $errors = [];
+                $mahasiswaRecord = [
+                    'mahasiswa_id' => $mahasiswaId,
+                    'user_id' => $userId,
+                    'nama_mahasiswa' => $mahasiswa['nama_mahasiswa'],
+                    'nim_mahasiswa' => $mahasiswa['nim_mahasiswa'],
+                    'angkatan_mahasiswa' => $mahasiswa['angkatan_mahasiswa'],
+                    'kelas_mahasiswa' => $mahasiswa['kelas_mahasiswa'],
+                    'program_studi_mahasiswa' => $mahasiswa['program_studi_mahasiswa'],
+                    'tanggal_lahir_mahasiswa' => $tanggalLahir,
+                    'jenis_kelamin_mahasiswa' => $mahasiswa['jenis_kelamin_mahasiswa'] ?? null,
+                    'telepon_mahasiswa' => $mahasiswa['telepon_mahasiswa'] ?? null,
+                    'created_at' => now(),
+                    'created_by' => session('user_id'),
+                ];
+                
+                // Handle file upload for profile image
+                $fileKey = "profile_img_mahasiswa_{$index}";
+                if ($request->hasFile($fileKey)) {
+                    $file = $request->file($fileKey);
                     
-                    foreach ($mahasiswaData as $index => $mahasiswa) {
-                        if (empty($mahasiswa['nama_mahasiswa']) || empty($mahasiswa['nim_mahasiswa']) || empty($mahasiswa['email_mahasiswa'])) {
-                            array_push($errors, 'Data mahasiswa tidak lengkap: ' . ($mahasiswa['nama_mahasiswa'] ?? 'Unnamed'));
-                            continue;
+                    if ($file->isValid()) {
+                        $uploadPath = public_path('uploads/profile_mahasiswa');
+                        if (!is_dir($uploadPath)) {
+                            mkdir($uploadPath, 0777, true);
                         }
                         
-                        $nimExists = DB::table('d_mahasiswa')->where('nim_mahasiswa', $mahasiswa['nim_mahasiswa'])->exists();
-                        $emailExists = DB::table('d_user')->where('email', $mahasiswa['email_mahasiswa'])->exists();
+                        $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
                         
-                        if ($nimExists) {
-                            array_push($errors, 'NIDN ' . $mahasiswa['nim_mahasiswa'] . ' sudah terdaftar.');
-                            continue;
+                        if ($file->move($uploadPath, $filename)) {
+                            $mahasiswaRecord['profile_img_mahasiswa'] = 'uploads/profile_mahasiswa/' . $filename;
                         }
-                        
-                        if ($emailExists) {
-                            array_push($errors, 'Email ' . $mahasiswa['email_mahasiswa'] . ' sudah terdaftar.');
-                            continue;
-                        }
-                        
-                        $userId = Str::uuid();
-                        $mahasiswaId = Str::uuid();
-                        
-                        DB::table('d_user')->insert([
-                            'user_id' => $userId,
-                            'email' => $mahasiswa['email_mahasiswa'],
-                            'password' => bcrypt($mahasiswa['password_mahasiswa'] ?: $request->input('nim_mahasiswa')), 
-                            'role' => 'Mahasiswa',
-                            'status' => $mahasiswa['status_akun_mahasiswa'] ?? 'Active', 
-                            'created_at' => now(),
-                            'created_by' => session('user_id'),
-                        ]);
-
-                        $tanggalLahir = null;
-                        if (!empty($mahasiswa['tanggal_lahir_mahasiswa'])) {
-                            $tanggalLahir = date('Y-m-d', strtotime($mahasiswa['tanggal_lahir_mahasiswa']));
-                        }
-                        
-                        $mahasiswaRecord = [
-                            'mahasiswa_id' => $mahasiswaId,
-                            'user_id' => $userId,
-                            'nama_mahasiswa' => $mahasiswa['nama_mahasiswa'],
-                            'nim_mahasiswa' => $mahasiswa['nim_mahasiswa'],
-                            'tanggal_lahir_mahasiswa' => $tanggalLahir,
-                            'jenis_kelamin_mahasiswa' => $mahasiswa['jenis_kelamin_mahasiswa'] ?? null,
-                            'telepon_mahasiswa' => $mahasiswa['telepon_mahasiswa'] ?? null,
-                            'created_at' => now(),
-                            'created_by' => session('user_id'),
-                        ];
-                        
-                        $fileKey = "profile_img_mahasiswa_{$index}";
-                        \Log::info("Checking for file {$fileKey}", [
-                            'has_file' => $request->hasFile($fileKey),
-                            'all_files' => array_keys($request->files->all())
-                        ]);
-                        
-                        if ($request->hasFile($fileKey)) {
-                            $file = $request->file($fileKey);
-                            
-                            \Log::info("Processing file for index {$index}", [
-                                'file_key' => $fileKey,
-                                'file_name' => $file->getClientOriginalName(),
-                                'file_size' => $file->getSize()
-                            ]);
-                            
-                            if ($file->isValid()) {
-                                $uploadPath = public_path('uploads/profile_mahasiswa');
-                                if (!is_dir($uploadPath)) {
-                                    mkdir($uploadPath, 0777, true);
-                                }
-                                
-                                $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                                
-                                if ($file->move($uploadPath, $filename)) {
-                                    $mahasiswaRecord['profile_img_mahasiswa'] = 'uploads/profile_mahasiswa/' . $filename;
-                                    
-                                    \Log::info('File upload success for multiple mode', [
-                                        'index' => $index,
-                                        'path' => $mahasiswaRecord['profile_img_mahasiswa']
-                                    ]);
-                                } else {
-                                    \Log::error('Failed to move file for multiple mode', [
-                                        'index' => $index,
-                                        'file' => $file->getClientOriginalName()
-                                    ]);
-                                }
-                            } else {
-                                \Log::error('Invalid file for multiple mode', [
-                                    'index' => $index,
-                                    'error' => $file->getError()
-                                ]);
-                            }
-                        } else if (isset($mahasiswa['has_profile_img']) && $mahasiswa['has_profile_img']) {
-                            \Log::warning("File flag set but no file found for index {$index}", [
-                                'file_key' => $fileKey
-                            ]);
-                        }
-
-                        DB::table('d_mahasiswa')->insert($mahasiswaRecord);       
-                        $insertedCount++;
                     }
-                    
-                    DB::commit();
-                    
-                    if (count($errors) > 0) {
-                        $errorMessage = implode('<br>', $errors);
-                        return redirect()->route('koordinator.dataMahasiswa')
-                            ->with('warning', "$insertedCount data mahasiswa berhasil ditambahkan.<br>Beberapa error terjadi:<br>$errorMessage");
-                    }
-                    
-                    return redirect()->route('koordinator.dataMahasiswa')
-                        ->with('success', "$insertedCount data mahasiswa berhasil ditambahkan.");
-                } catch (\Exception $e) {
-                    DB::rollBack();
-                    \Log::error('Error adding multiple mahasiswa data', [
-                        'error' => $e->getMessage(),
-                        'trace' => $e->getTraceAsString()
-                    ]);
-                    return redirect()->route('koordinator.dataMahasiswa')
-                        ->with('error', 'Gagal menambahkan data mahasiswa: ' . $e->getMessage());
                 }
+
+                DB::table('d_mahasiswa')->insert($mahasiswaRecord);       
+                $insertedCount++;
             }
+            
+            DB::commit();
+            
+            if (count($errors) > 0) {
+                $errorMessage = implode('<br>', $errors);
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+                    ->with('warning', "$insertedCount data mahasiswa berhasil ditambahkan.<br>Beberapa error terjadi:<br>$errorMessage");
+            }
+            
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+                ->with('success', "$insertedCount data mahasiswa berhasil ditambahkan.");
+                
         } catch (\Exception $e) {
-            \Log::error('Exception in tambahDataMahasiswa', [
-                'message' => $e->getMessage(),
+            DB::rollBack();
+            \Log::error('Error adding multiple mahasiswa data', [
+                'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
-            return redirect()->route('koordinator.dataMahasiswa')
-                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+                ->with('error', 'Gagal menambahkan data mahasiswa: ' . $e->getMessage());
         }
     }
 
@@ -480,7 +524,7 @@ class DataMahasiswaController extends Controller
                 ->first();
                 
             if (!$mahasiswa) {
-                return redirect()->route('koordinator.dataMahasiswa')
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                     ->with('error', 'Data mahasiswa tidak ditemukan.');
             }
             
@@ -492,6 +536,9 @@ class DataMahasiswaController extends Controller
                 'nama_mahasiswa' => 'required|string|max:255',
                 'nim_mahasiswa' => 'required|string|max:10|regex:/^\d{10}$/',
                 'email_mahasiswa' => 'required|email',
+                'angkatan_mahasiswa' => 'required|string|size:4|regex:/^[0-9]{4}$/',
+                'kelas_mahasiswa' => 'required|string|max:10',
+                'program_studi_mahasiswa' => 'required|in:D4 Teknik Informatika,D4 Sistem Informasi Bisnis',
                 'status_akun_mahasiswa' => 'required|in:Active,Rejected,Pending,Disabled', 
                 'profile_img_mahasiswa' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', 
                 'telepon_mahasiswa' => 'nullable|string|max:20',
@@ -524,6 +571,11 @@ class DataMahasiswaController extends Controller
                 'nama_mahasiswa.required' => 'Nama mahasiswa harus diisi.',
                 'nim_mahasiswa.required' => 'NIM harus diisi.',
                 'email_mahasiswa.required' => 'Email harus diisi.',
+                'angkatan_mahasiswa.required' => 'Tahun masuk harus diisi.',
+                'angkatan_mahasiswa.size' => 'Tahun masuk harus tepat 4 digit.',
+                'angkatan_mahasiswa.regex' => 'Tahun masuk harus berupa angka.',
+                'kelas_mahasiswa.required' => 'Kelas harus diisi.',
+                'program_studi_mahasiswa.required' => 'Program studi harus diisi.',
                 'status_akun_mahasiswa.required' => 'Status harus diisi.',
                 'profile_img_mahasiswa.image' => 'File harus berupa gambar.',
                 'profile_img_mahasiswa.mimes' => 'Format gambar tidak valid. Hanya jpeg, png, jpg, gif yang diperbolehkan.',
@@ -571,6 +623,9 @@ class DataMahasiswaController extends Controller
                 $mahasiswaData = [
                     'nama_mahasiswa' => $request->input('nama_mahasiswa'),
                     'nim_mahasiswa' => $request->input('nim_mahasiswa'),
+                    'angkatan_mahasiswa' => $request->input('angkatan_mahasiswa'),
+                    'kelas_mahasiswa' => $request->input('kelas_mahasiswa'),
+                    'program_studi_mahasiswa' => $request->input('program_studi_mahasiswa'),
                     'tanggal_lahir_mahasiswa' => $request->filled('tanggal_lahir_mahasiswa') ? $request->input('tanggal_lahir_mahasiswa') : null,
                     'jenis_kelamin_mahasiswa' => $request->input('jenis_kelamin_mahasiswa'),
                     'telepon_mahasiswa' => $request->input('telepon_mahasiswa'),
@@ -945,7 +1000,7 @@ class DataMahasiswaController extends Controller
                 ->first();
                 
             if (!$mahasiswa) {
-                return redirect()->route('koordinator.dataMahasiswa')
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                     ->with('error', 'Data mahasiswa tidak ditemukan.');
             }
 
@@ -963,7 +1018,7 @@ class DataMahasiswaController extends Controller
                     }
                 }
                 
-                return redirect()->route('koordinator.dataMahasiswa')
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                     ->with('error', 'Tidak dapat menghapus mahasiswa. ' . implode(' ', $errorMessages));
             }
 
@@ -1018,7 +1073,7 @@ class DataMahasiswaController extends Controller
                 }
                 $successMessage .= ".";
                     
-                return redirect()->route('koordinator.dataMahasiswa')
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                     ->with('success', $successMessage);
 
             } catch (\Exception $e) {
@@ -1027,7 +1082,7 @@ class DataMahasiswaController extends Controller
                     'mahasiswa_id' => $id,
                     'error' => $e->getMessage()
                 ]);
-                return redirect()->route('koordinator.dataMahasiswa')
+                return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                     ->with('error', 'Gagal menghapus data: ' . $e->getMessage());
             }
             
@@ -1035,7 +1090,7 @@ class DataMahasiswaController extends Controller
             \Log::error('Exception in deleteDataMahasiswa', [
                 'message' => $e->getMessage()
             ]);
-            return redirect()->route('koordinator.dataMahasiswa')
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
                 ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
         }
     }
@@ -1050,7 +1105,8 @@ class DataMahasiswaController extends Controller
             ->first();
             
         if (!$mahasiswa) {
-            return redirect()->route('koordinator.dataMahasiswa')->with('error', 'Data mahasiswa tidak ditemukan.');
+            return redirect()->route('koordinator.dataUser', ['filter_type' => 'mahasiswa'])
+            ->with('error', 'Data mahasiswa tidak ditemukan.');
         }
 
         // Ambil data bidang keahlian

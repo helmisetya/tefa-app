@@ -93,35 +93,58 @@ class DataProyekController extends Controller
             'dana_pendanaan'    => 'required', 
             'leader_type'       => 'required|in:Dosen,Profesional', 
             'leader_id'         => 'required|uuid',
-            'deskripsi'         => 'nullable|string|max:1000', // Pastikan sama dengan nama field di form
+            'deskripsi_proyek'  => 'nullable|string|max:1000', 
+            'link_github'       => 'nullable|url',
+            'link_drive'        => 'nullable|url',
+            'honorarium_dosen'      => 'nullable|string',
+            'honorarium_profesional' => 'nullable|string',
+            'honorarium_mahasiswa'   => 'nullable|string',
         ]);
-    
+
         // Format dana pendanaan
-        $danaPendanaan = $request->input('dana_pendanaan');
-        // Hapus karakter non-numerik
-        $danaPendanaan = preg_replace('/\D/', '', $danaPendanaan);
-    
+        $danaPendanaan = $this->parseCurrency($request->input('dana_pendanaan'));
+        
+        // Format honorarium
+        $honorariumDosen = $this->parseCurrency($request->input('honorarium_dosen'));
+        $honorariumProfesional = $this->parseCurrency($request->input('honorarium_profesional'));
+        $honorariumMahasiswa = $this->parseCurrency($request->input('honorarium_mahasiswa'));
+        
+        // Validasi total honorarium
+        $totalHonorarium = $honorariumDosen + $honorariumProfesional + $honorariumMahasiswa;
+        
+        if ($totalHonorarium > $danaPendanaan) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Total honorarium (Rp ' . number_format($totalHonorarium, 0, ',', '.') . 
+                            ') tidak boleh melebihi dana pendanaan (Rp ' . number_format($danaPendanaan, 0, ',', '.') . ')');
+        }
+
         // Buat UUID
         $proyek_id = Str::uuid()->toString();
         $project_leader_id = Str::uuid()->toString();
-    
+
         DB::beginTransaction();
-    
+
         try {
             DB::table('m_proyek')->insert([
                 'proyek_id'        => $proyek_id,
                 'mitra_proyek_id'  => $request->input('mitra_id'),
                 'jenis_proyek_id'  => $request->input('jenis_proyek'),
                 'nama_proyek'      => $request->input('nama_proyek'),
-                'deskripsi_proyek' => $request->input('deskripsi') ?? null, // Pastikan ini sama dengan nama field di form
+                'deskripsi_proyek' => $request->input('deskripsi_proyek') ?? null,
                 'status_proyek'    => $request->input('status_proyek'),
                 'tanggal_mulai'    => $request->input('tanggal_mulai'),
                 'tanggal_selesai'  => $request->input('tanggal_selesai'),
                 'dana_pendanaan'   => $danaPendanaan,
+                'honorarium_dosen' => $honorariumDosen,
+                'honorarium_profesional' => $honorariumProfesional,
+                'honorarium_mahasiswa' => $honorariumMahasiswa,
+                'link_github'      => $request->input('link_github') ?? null,
+                'link_drive'       => $request->input('link_drive') ?? null,
                 'created_at'       => now(),
                 'created_by'       => auth()->user()->id ?? session('user_id'),
             ]);
-    
+
             // Simpan ke tabel t_project_leader with polymorphic relationship
             DB::table('t_project_leader')->insert([
                 'project_leader_id' => $project_leader_id,
@@ -131,9 +154,9 @@ class DataProyekController extends Controller
                 'created_at'        => now(),
                 'created_by'        => auth()->user()->id ?? session('user_id'),
             ]);
-    
+
             DB::commit();
-    
+
             return redirect()->back()->with('success', 'Data proyek berhasil ditambahkan.');
         } catch (\Exception $e) {
             DB::rollBack();
@@ -149,18 +172,37 @@ class DataProyekController extends Controller
             'status_proyek'     => 'required|string|max:50',
             'tanggal_mulai'     => 'required|date',
             'tanggal_selesai'   => 'required|date|after_or_equal:tanggal_mulai',
-            'dana_pendanaan'    => 'nullable|numeric',
+            'dana_pendanaan'    => 'required',
             'deskripsi_proyek'  => 'nullable|string|max:1000',
+            'link_github'       => 'nullable|url',
+            'link_drive'        => 'nullable|url',
+            'honorarium_dosen'      => 'nullable|string',
+            'honorarium_profesional' => 'nullable|string',
+            'honorarium_mahasiswa'   => 'nullable|string',
         ]);
-    
+
+        // Format dana pendanaan
+        $danaPendanaan = $this->parseCurrency($request->input('dana_pendanaan'));
+        
+        // Format honorarium
+        $honorariumDosen = $this->parseCurrency($request->input('honorarium_dosen'));
+        $honorariumProfesional = $this->parseCurrency($request->input('honorarium_profesional'));
+        $honorariumMahasiswa = $this->parseCurrency($request->input('honorarium_mahasiswa'));
+        
+        // Validasi total honorarium
+        $totalHonorarium = $honorariumDosen + $honorariumProfesional + $honorariumMahasiswa;
+        
+        if ($totalHonorarium > $danaPendanaan) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Total honorarium (Rp ' . number_format($totalHonorarium, 0, ',', '.') . 
+                            ') tidak boleh melebihi dana pendanaan (Rp ' . number_format($danaPendanaan, 0, ',', '.') . ')')
+                ->with('section_error', 'detail_proyek');
+        }
+
         DB::beginTransaction();
-    
+
         try {
-            $danaPendanaan = $request->input('dana_pendanaan');
-            if (is_string($danaPendanaan)) {
-                $danaPendanaan = str_replace(['.', ','], ['', '.'], $danaPendanaan);
-            }
-    
             DB::table('m_proyek')
                 ->where('proyek_id', $proyekId)
                 ->update([
@@ -172,10 +214,15 @@ class DataProyekController extends Controller
                     'tanggal_mulai'    => $request->input('tanggal_mulai'),
                     'tanggal_selesai'  => $request->input('tanggal_selesai'),
                     'dana_pendanaan'   => $danaPendanaan,
+                    'honorarium_dosen' => $honorariumDosen,
+                    'honorarium_profesional' => $honorariumProfesional,
+                    'honorarium_mahasiswa' => $honorariumMahasiswa,
+                    'link_github'      => $request->input('link_github') ?? null,
+                    'link_drive'       => $request->input('link_drive') ?? null,
                     'updated_at'       => now(),
                     'updated_by'       => auth()->user()->id ?? session('user_id')
                 ]);
-    
+
             DB::commit();
             return redirect()->back()
             ->with('success', 'Data proyek berhasil diperbarui.')
@@ -183,11 +230,22 @@ class DataProyekController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
-            ->with('error', 'Gagal memperbarui proyek: ' . $e->getMessage()
-            ->with('section_error', 'detail_proyek'));
+            ->with('error', 'Gagal memperbarui proyek: ' . $e->getMessage())
+            ->with('section_error', 'detail_proyek');
         }
     }
 
+    private function parseCurrency($value)
+    {
+        if (empty($value)) {
+            return 0;
+        }
+        
+        // Hapus semua karakter non-numerik
+        $numericValue = preg_replace('/\D/', '', $value);
+        
+        return intval($numericValue);
+    }
     public function deleteDataProyek($id)
     {
         try {

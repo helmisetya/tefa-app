@@ -769,7 +769,6 @@ class DataMasukKeuanganProyekController extends Controller{
         }
     }
 
-    // ✅ KOREKSI: Update method dengan logic conditional required yang benar
     public function updateTransaksiPemasukan(Request $request, $transaksiId)
     {
         try {
@@ -964,7 +963,6 @@ class DataMasukKeuanganProyekController extends Controller{
         }
     }
 
-    // ✅ KOREKSI: Method untuk mengecek apakah subkategori wajib - kembali ke logic asli
     private function isSubkategoriRequiredForPemasukan()
     {
         try {

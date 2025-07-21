@@ -256,6 +256,38 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        
+        // ===== SWEETALERT HELPER FUNCTIONS =====
+        function showSwalWarning(title, text) {
+            return Swal.fire({
+                title: title,
+                text: text,
+                icon: 'warning',
+                confirmButtonColor: '#3085d6',
+                confirmButtonText: 'OK'
+            });
+        }
+        
+        function showSwalInfo(title, text) {
+            return Swal.fire({
+                title: title,
+                text: text,
+                icon: 'info',
+                confirmButtonColor: '#3085d6',
+                confirmButtonText: 'OK'
+            });
+        }
+        
+        function showSwalError(title, text) {
+            return Swal.fire({
+                title: title,
+                text: text,
+                icon: 'error',
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'OK'
+            });
+        }
+        
         if (typeof jQuery !== 'undefined') {
             $('#namaPL').select2({
                 theme: 'bootstrap-5',
@@ -318,18 +350,18 @@
                 }
             }
             
-            // Validasi form Project Leader
+            // Validasi form Project Leader dengan SweetAlert
             document.getElementById('formLeader').addEventListener('submit', function(event) {
                 const jenisPL = document.getElementById('jenisPL').value;
                 const namaPL = $('#namaPL').val();
                 
                 if (!jenisPL || !namaPL) {
                     event.preventDefault();
-                    alert('Mohon lengkapi semua field!');
+                    showSwalWarning('Data Tidak Lengkap!', 'Mohon lengkapi semua field yang diperlukan!');
                 }
             });
             
-            // === TAMBAHAN KODE UNTUK MULTIPLE DOSEN SELECTION ===
+            // === KODE UNTUK MULTIPLE DOSEN SELECTION ===
             
             // Array untuk menyimpan dosen yang dipilih
             var selectedDosen = [];
@@ -379,18 +411,20 @@
                 }
             }
             
-            // Event click untuk tombol "Tambahkan ke Daftar"
+            // Event click untuk tombol "Tambahkan ke Daftar" - DOSEN
             $('#btnAddToList').on('click', function() {
                 var select = $('#dosen_select');
                 var dosenId = select.val();
                 
                 if (!dosenId) {
-                    alert('Silakan pilih dosen terlebih dahulu!');
+                    showSwalWarning('Pilih Dosen!', 'Silakan pilih dosen terlebih dahulu!').then(() => {
+                        select.focus();
+                    });
                     return;
                 }
                 
                 if (isDosenSelected(dosenId)) {
-                    alert('Dosen ini sudah ditambahkan ke daftar!');
+                    showSwalInfo('Dosen Sudah Ada!', 'Dosen ini sudah ditambahkan ke daftar!');
                     return;
                 }
                 
@@ -411,15 +445,38 @@
             // Event click untuk tombol hapus dosen dari daftar
             $(document).on('click', '.btn-remove-dosen', function() {
                 var index = $(this).data('index');
-                selectedDosen.splice(index, 1);
-                updateSelectedDosenTable();
+                var dosenNama = selectedDosen[index].nama;
+                
+                Swal.fire({
+                    title: 'Hapus Dosen?',
+                    text: `Hapus "${dosenNama}" dari daftar?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Ya, Hapus!',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        selectedDosen.splice(index, 1);
+                        updateSelectedDosenTable();
+                        
+                        Swal.fire({
+                            title: 'Terhapus!',
+                            text: `${dosenNama} telah dihapus dari daftar.`,
+                            icon: 'success',
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                    }
+                });
             });
             
-            // Event submit form
+            // Event submit form DOSEN
             $('#formAddDosen').on('submit', function(e) {
                 if (selectedDosen.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu dosen!');
+                    showSwalWarning('Belum Ada Dosen!', 'Silakan pilih minimal satu dosen!');
                     return false;
                 }
             });
@@ -486,18 +543,20 @@
                 }
             }
             
-            // Event click untuk tombol "Tambahkan ke Daftar"
+            // Event click untuk tombol "Tambahkan ke Daftar" - MAHASISWA
             $('#btnAddMahasiswaToList').on('click', function() {
                 var select = $('#mahasiswa_select');
                 var mahasiswaId = select.val();
                 
                 if (!mahasiswaId) {
-                    alert('Silakan pilih mahasiswa terlebih dahulu!');
+                    showSwalWarning('Pilih Mahasiswa!', 'Silakan pilih mahasiswa terlebih dahulu!').then(() => {
+                        select.focus();
+                    });
                     return;
                 }
                 
                 if (isMahasiswaSelected(mahasiswaId)) {
-                    alert('Mahasiswa ini sudah ditambahkan ke daftar!');
+                    showSwalInfo('Mahasiswa Sudah Ada!', 'Mahasiswa ini sudah ditambahkan ke daftar!');
                     return;
                 }
                 
@@ -518,15 +577,38 @@
             // Event click untuk tombol hapus mahasiswa dari daftar
             $(document).on('click', '.btn-remove-mahasiswa', function() {
                 var index = $(this).data('index');
-                selectedMahasiswa.splice(index, 1);
-                updateSelectedMahasiswaTable();
+                var mahasiswaNama = selectedMahasiswa[index].nama;
+                
+                Swal.fire({
+                    title: 'Hapus Mahasiswa?',
+                    text: `Hapus "${mahasiswaNama}" dari daftar?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Ya, Hapus!',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        selectedMahasiswa.splice(index, 1);
+                        updateSelectedMahasiswaTable();
+                        
+                        Swal.fire({
+                            title: 'Terhapus!',
+                            text: `${mahasiswaNama} telah dihapus dari daftar.`,
+                            icon: 'success',
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                    }
+                });
             });
             
-            // Event submit form
+            // Event submit form MAHASISWA
             $('#formAddMahasiswa').on('submit', function(e) {
                 if (selectedMahasiswa.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu mahasiswa!');
+                    showSwalWarning('Belum Ada Mahasiswa!', 'Silakan pilih minimal satu mahasiswa!');
                     return false;
                 }
             });
@@ -593,18 +675,20 @@
                 }
             }
             
-            // Event click untuk tombol "Tambahkan ke Daftar"
+            // Event click untuk tombol "Tambahkan ke Daftar" - PROFESIONAL
             $('#btnAddProfesionalToList').on('click', function() {
                 var select = $('#profesional_select');
                 var profesionalId = select.val();
                 
                 if (!profesionalId) {
-                    alert('Silakan pilih profesional terlebih dahulu!');
+                    showSwalWarning('Pilih Profesional!', 'Silakan pilih profesional terlebih dahulu!').then(() => {
+                        select.focus();
+                    });
                     return;
                 }
                 
                 if (isProfesionalSelected(profesionalId)) {
-                    alert('Profesional ini sudah ditambahkan ke daftar!');
+                    showSwalInfo('Profesional Sudah Ada!', 'Profesional ini sudah ditambahkan ke daftar!');
                     return;
                 }
                 
@@ -625,15 +709,37 @@
             // Event click untuk tombol hapus profesional dari daftar
             $(document).on('click', '.btn-remove-profesional', function() {
                 var index = $(this).data('index');
-                selectedProfesional.splice(index, 1);
-                updateSelectedProfesionalTable();
+                var profesionalNama = selectedProfesional[index].nama;
+                
+                Swal.fire({
+                    title: 'Hapus Profesional?',
+                    text: `Hapus "${profesionalNama}" dari daftar?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Ya, Hapus!',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        selectedProfesional.splice(index, 1);
+                        updateSelectedProfesionalTable();
+                        
+                        Swal.fire({
+                            title: 'Terhapus!',
+                            text: `${profesionalNama} telah dihapus dari daftar.`,
+                            icon: 'success',
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                    }
+                });
             });
             
-            // Event submit form
             $('#formAddProfesional').on('submit', function(e) {
                 if (selectedProfesional.length === 0) {
                     e.preventDefault();
-                    alert('Silakan pilih minimal satu profesional!');
+                    showSwalWarning('Belum Ada Profesional!', 'Silakan pilih minimal satu profesional!');
                     return false;
                 }
             });

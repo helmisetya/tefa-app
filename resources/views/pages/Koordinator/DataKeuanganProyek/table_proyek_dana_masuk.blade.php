@@ -14,12 +14,10 @@
                     <ol class="breadcrumb mb-0">
                         <li class="breadcrumb-item">
                             <a href="">
-                                <i class="fas fa-project-diagram me-1"></i>
                                 Keuangan Proyek
                             </a>
                         </li>
                         <li class="breadcrumb-item active" aria-current="page">
-                            <i class="fas fa-info-circle me-1"></i>
                             Dana Pemasukan Proyek
                         </li>
                     </ol>

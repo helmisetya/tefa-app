@@ -17,7 +17,6 @@
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item">
                         <a href="{{ route('profesional.getProfilProfesional') }}">
-                            <i class="fas fa-project-diagram me-1"></i>
                             Profil Akun
                         </a>
                     </li>
