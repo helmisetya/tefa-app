@@ -1,28 +1,34 @@
-FROM php:8.2-fpm
+# Gunakan PHP 8.3 FPM Alpine
+FROM php:8.3-fpm-alpine
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git curl libpng-dev libonig-dev libxml2-dev zip unzip nodejs npm
+# Set working directory
+WORKDIR /var/www/html
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
+# Install dependensi OS & PHP extensions
+RUN apk add --no-cache bash git libpng-dev libzip-dev unzip nodejs npm oniguruma-dev \
+    && docker-php-ext-install pdo pdo_mysql zip gd bcmath
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Install composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-WORKDIR /var/www
-
-# Copy everything
+# Copy project Laravel
 COPY . .
 
-# Install dependencies and build
+# Install dependencies PHP & Node
 RUN composer install --no-dev --optimize-autoloader \
-    && npm install \
+    && npm ci \
     && npm run build
 
-# Set permissions
-RUN chmod -R 775 storage bootstrap/cache \
-    && mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache
+# Set permission untuk storage & bootstrap/cache
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
+    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-EXPOSE 8000
-CMD php artisan serve --host=0.0.0.0 --port=$PORT
+# Copy entrypoint script
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# Expose port untuk PHP-FPM
+EXPOSE 9000
+
+# Gunakan entrypoint untuk fix permissions saat container start
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

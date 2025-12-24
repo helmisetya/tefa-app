@@ -1,0 +1,57 @@
+version: '3.9'
+
+services:
+  app:
+    build:
+      context: .       # Dockerfile ada di root
+      dockerfile: Dockerfile
+    container_name: tefa-app-php
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+      - ./public/uploads:/var/www/html/public/uploads
+    environment:
+      - APP_ENV=local
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=laravel
+      - DB_USERNAME=root
+      - DB_PASSWORD=rootpassword
+    networks:
+      - tefa-app
+
+  web:
+    image: nginx:stable
+    container_name: tefa-app-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./:/var/www/html
+    depends_on:
+      - app
+    networks:
+      - tefa-app
+
+  db:
+    image: mysql:8
+    container_name: tefa-app-mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: laravel
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: laraveldb
+      MYSQL_PASSWORD: secret123
+      MYSQL_ROOT_HOST: '%'
+    ports:
+      - "3307:3306"  # host port 3307 supaya tidak bentrok dengan MySQL lokal
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - tefa-app
+
+networks:
+  tefa-app:
+
+volumes:
+  dbdata:
