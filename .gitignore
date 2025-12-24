@@ -22,3 +22,4 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+tefa-app-package/*.tar.gz
